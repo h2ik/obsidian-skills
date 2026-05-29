@@ -1,0 +1,161 @@
+---
+name: wrap-up
+description: End-of-session summary that persists what was accomplished to the Obsidian vault. Writes brief bullets to the daily note (## Claude Activity) and a detailed session entry to the project's sessions/ folder. Use whenever the user signals they're done — "wrap up", "wrap it up", "done for now", "that's it for today", "end of session", "I'm done", "let's call it", or explicitly /wrap-up. Also trigger if the user asks to log or summarize what was done this session.
+author: Jon Whitcraft
+version: 1.0.0
+allowed-tools:
+  - Read
+  - Write
+  - Edit
+  - Bash(date:*)
+  - Bash(ls:*)
+  - Bash(mkdir:*)
+  - Bash(jq:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh:*)
+  - Glob
+---
+
+## Config Resolution
+
+Run `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh` to get all resolved paths as JSON:
+
+```json
+{
+  "vault": "...",          // expanded vault root
+  "vaultName": "...",     // vault folder name (e.g., "Brain") — used in obsidian:// URIs
+  "dailyNotes": "...",    // daily notes directory
+  "projectsRoot": "...",  // projects root directory
+  "projectDir": "...",    // resolved project folder (empty if not under ~/Projects/)
+  "projectDisplay": "...",// display name (e.g., "devops/Houston")
+  "dailyNotePath": "...", // today's daily note path
+  "sessionsDir": "...",   // project sessions directory
+  "today": "YYYY-MM-DD",  // today's date
+  "remoteUrl": "..."      // HTTPS URL of git remote origin (empty if no remote)
+}
+```
+
+Use these paths directly — no manual config reading or tilde expansion needed.
+
+**If `resolve.sh` returns `{}` (empty object), the config is missing or invalid.** Stop and tell the user to run `/obsidian-setup` (or the `obsidian-setup` skill) to point this plugin at their vault — none of the Obsidian skills work until that exists.
+
+See `references/obsidian-vault.md` for wikilink format and safety rules.
+
+## Why This Matters
+
+Future Claude instances load the session log on startup. The daily note is the user's personal record of what happened. Both need to be concise, accurate, and wikilinked so Obsidian's graph view connects the dots across projects.
+
+## MR/PR Reference Linking
+
+When `remoteUrl` is non-empty, convert merge request and pull request references into markdown links in **all** written content (daily note bullets, session files):
+
+- **GitLab MRs:** `!123` → `[!123]({remoteUrl}/-/merge_requests/123)`
+- **GitHub PRs:** `#123` → `[#123]({remoteUrl}/pull/123)`
+
+Detect the platform from the `remoteUrl`:
+- Contains `gitlab` → GitLab format
+- Contains `github` → GitHub format
+- Otherwise → skip linking
+
+Only match bare `!NNN` or `#NNN` patterns (preceded by whitespace or start-of-line, not already inside a markdown link). This ensures references in the session notes become clickable links back to the source.
+
+## Step 1: Review the Session
+
+Scan the conversation for:
+- What was accomplished (commits, files changed, features built, bugs fixed)
+- Key decisions and their reasoning
+- Problems encountered and how they were resolved
+- Other projects referenced or affected
+
+Be honest about what actually happened — don't inflate or omit.
+
+## Step 2: Update the Daily Note
+
+Path: `{vault}/{dailyNotes}/YYYY-MM-DD.md` — create if missing.
+
+Append brief wikilinked bullets under `## Claude Activity`. The wikilink target is the session file (not the project root); the display text is the project short name:
+
+```markdown
+## Claude Activity
+- [[Projects/devops/Houston/sessions/YYYY-MM-DD-<slug>|Houston]]: Fixed JWKS token validation, updated cert rotation logic
+- [[Projects/devops/Cosmo/sessions/YYYY-MM-DD-<slug>|Cosmo]]: Reviewed design spec for SSO integration
+```
+
+If cwd is not under `~/Projects/`, write a generic bullet without a project link.
+
+**Append logic:** Read the file first. If `## Claude Activity` exists, append new bullets after the last line in that section (before the next `##` or EOF). If it doesn't exist, add the section at the end. Never duplicate the heading.
+
+## Step 3: Update the Project Session Log
+
+Skip if no project was resolved.
+
+### 3a: Generate a session slug
+
+From your Step 1 analysis, derive a 2-4 word kebab-case slug that captures the primary accomplishment. The slug becomes the filename — it should be scannable in a file list.
+
+Good slugs: `ruby-upgrade`, `handlebars-vuln`, `sso-design-review`, `ci-pipeline-fix`
+Bad slugs: `session-2026-03-30`, `various-updates`, `work`, `changes`
+
+Rules:
+- Lowercase, words joined by hyphens
+- 2-4 words — specific enough to distinguish from other sessions
+- Derived from the main thing that happened, not a generic label
+
+Use today's date (from system context) for the `YYYY-MM-DD` portion.
+
+### 3b: Check for filename conflicts
+
+Use Glob to check if `{project_folder}/sessions/YYYY-MM-DD-<slug>*.md` already exists. If a match is found, append a counter: `YYYY-MM-DD-<slug>-2.md`, `YYYY-MM-DD-<slug>-3.md`, etc.
+
+### 3c: Write the session file
+
+Path: `{project_folder}/sessions/YYYY-MM-DD-<slug>.md`
+
+Create the `sessions/` directory if it does not exist (`mkdir -p`).
+
+Write the session entry as a standalone file:
+
+```markdown
+## YYYY-MM-DD: Short description matching the slug
+
+**What was done:**
+- Fixed JWKS token validation edge case for expired certs
+- Updated cert rotation to use 90-day window
+
+**Key decisions:**
+- Chose to validate against both primary and backup JWKS endpoints
+
+**Related:** [[Projects/devops/Cosmo|Cosmo]] SSO integration depends on this fix
+```
+
+- Only include **Key decisions** if decisions were actually made
+- Only include **Related** if other projects were referenced
+
+### 3d: Update the session index
+
+Path: `{project_folder}/sessions/sessions.md`
+
+This is the Folder Notes base note for the `sessions/` folder. Create it if it does not exist.
+
+**Prepend** a wikilink entry to the top of the file (new entries go first, reverse chronological):
+
+```markdown
+- [[sessions/YYYY-MM-DD-<slug>|YYYY-MM-DD: Short description]]
+```
+
+If the file is new, just write the single entry. If it exists, use the Read tool to read it first. Check whether an entry for this session file already exists (avoid duplicates if wrap-up runs twice). If not present, use Write to output the new line followed by the existing content.
+
+## Step 4: Confirm
+
+Display all paths as clickable `obsidian://` URIs so the user can open them directly in Obsidian.
+
+**URI format:** `obsidian://open?vault={vaultName}&file={relative_path}`
+
+Where `{relative_path}` is the file path relative to the vault root (URL-encoded if it contains spaces).
+
+Example:
+```
+Session wrapped up:
+- Daily note: [Daily Notes/2026-03-30.md](obsidian://open?vault=Brain&file=Daily%20Notes%2F2026-03-30.md)
+- Session file: [Projects/devops/Houston/sessions/2026-03-30-handlebars-vuln.md](obsidian://open?vault=Brain&file=Projects%2Fdevops%2FHouston%2Fsessions%2F2026-03-30-handlebars-vuln.md)
+- Session index: [Projects/devops/Houston/sessions/sessions.md](obsidian://open?vault=Brain&file=Projects%2Fdevops%2FHouston%2Fsessions%2Fsessions.md)
+```

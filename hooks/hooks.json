@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/obsidian-context-load/obsidian-context-load.sh\"",
+            "statusMessage": "Loading Obsidian project context...",
+            "async": false
+          }
+        ]
+      }
+    ]
+  }
+}

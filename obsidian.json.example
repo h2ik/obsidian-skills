@@ -1,0 +1,8 @@
+{
+  "vault": "~/Documents/YourVault",
+  "dailyNotes": "Daily Notes",
+  "projectsRoot": "Projects",
+  "projectMappings": {
+    "namespace/repo-name": "namespace/Display Name"
+  }
+}

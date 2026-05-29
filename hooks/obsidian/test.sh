@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Integration tests for obsidian lib.sh
+# Run: bash hooks/obsidian/test.sh (from the plugin root)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/lib.sh"
+
+PASS=0
+FAIL=0
+
+assert_eq() {
+  local label="$1" expected="$2" actual="$3"
+  if [[ "$expected" == "$actual" ]]; then
+    echo "  PASS: $label"
+    PASS=$((PASS + 1))
+  else
+    echo "  FAIL: $label"
+    echo "    expected: $expected"
+    echo "    actual:   $actual"
+    FAIL=$((FAIL + 1))
+  fi
+}
+
+assert_not_empty() {
+  local label="$1" actual="$2"
+  if [[ -n "$actual" ]]; then
+    echo "  PASS: $label"
+    PASS=$((PASS + 1))
+  else
+    echo "  FAIL: $label (empty)"
+    FAIL=$((FAIL + 1))
+  fi
+}
+
+# --- Test obsidian_load_config ---
+echo "=== obsidian_load_config ==="
+
+obsidian_load_config
+assert_not_empty "OBSIDIAN_VAULT is set" "$OBSIDIAN_VAULT"
+assert_not_empty "OBSIDIAN_DAILY_NOTES is set" "$OBSIDIAN_DAILY_NOTES"
+assert_not_empty "OBSIDIAN_PROJECTS_ROOT is set" "$OBSIDIAN_PROJECTS_ROOT"
+assert_not_empty "OBSIDIAN_MAPPINGS is set" "$OBSIDIAN_MAPPINGS"
+
+# Vault path should not start with ~ (iCloud paths may contain ~ in directory names)
+if [[ "$OBSIDIAN_VAULT" == /* ]]; then
+  echo "  PASS: vault path is absolute (tilde expanded)"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: vault path is not absolute (tilde not expanded)"
+  FAIL=$((FAIL + 1))
+fi
+
+# --- Test obsidian_resolve_project ---
+echo "=== obsidian_resolve_project ==="
+
+# Mapped project
+result=$(obsidian_resolve_project "$HOME/Projects/devops/houston")
+assert_eq "mapped project (houston)" "$OBSIDIAN_PROJECTS_ROOT/devops/Houston" "$result"
+
+# Unmapped project falls through
+result=$(obsidian_resolve_project "$HOME/Projects/labs/agents")
+assert_eq "unmapped project (labs/agents)" "$OBSIDIAN_PROJECTS_ROOT/labs/agents" "$result"
+
+# Worktree path resolves to base
+result=$(obsidian_resolve_project "$HOME/Projects/devops/houston--worktrees/fix-bug")
+assert_eq "worktree path strips suffix" "$OBSIDIAN_PROJECTS_ROOT/devops/Houston" "$result"
+
+result=$(obsidian_resolve_project "$HOME/Projects/devops/houston--claude-worktrees/feature-x")
+assert_eq "claude-worktree path strips suffix" "$OBSIDIAN_PROJECTS_ROOT/devops/Houston" "$result"
+
+# Non-project directory returns empty
+result=$(obsidian_resolve_project "$HOME/.claude")
+assert_eq "non-project dir returns empty" "" "$result"
+
+result=$(obsidian_resolve_project "$HOME/Downloads")
+assert_eq "Downloads returns empty" "" "$result"
+
+# --- Test obsidian_ensure_daily ---
+echo "=== obsidian_ensure_daily ==="
+
+daily_path=$(obsidian_ensure_daily)
+today=$(date +%Y-%m-%d)
+assert_eq "daily note path ends with today's date" "$OBSIDIAN_DAILY_NOTES/$today.md" "$daily_path"
+
+if [[ -f "$daily_path" ]]; then
+  echo "  PASS: daily note file exists"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: daily note file does not exist"
+  FAIL=$((FAIL + 1))
+fi
+
+# --- Test obsidian_append_section ---
+echo "=== obsidian_append_section ==="
+
+# Test with new file
+test_dir=$(mktemp -d)
+test_file="$test_dir/test-append.md"
+
+obsidian_append_section "$test_file" "Claude Activity" "- Did a thing"
+if grep -q "^## Claude Activity$" "$test_file"; then
+  echo "  PASS: section heading created in new file"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: section heading not found in new file"
+  FAIL=$((FAIL + 1))
+fi
+
+if grep -q "^- Did a thing$" "$test_file"; then
+  echo "  PASS: content written to new file"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: content not written to new file"
+  FAIL=$((FAIL + 1))
+fi
+
+# Test appending to existing section
+obsidian_append_section "$test_file" "Claude Activity" "- Did another thing"
+count=$(grep -c "^## Claude Activity$" "$test_file")
+assert_eq "section heading appears only once after append" "1" "$count"
+
+if grep -q "^- Did another thing$" "$test_file"; then
+  echo "  PASS: second content appended"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: second content not appended"
+  FAIL=$((FAIL + 1))
+fi
+
+# Test appending new section to file with existing content
+echo "Some existing notes" > "$test_dir/test-existing.md"
+obsidian_append_section "$test_dir/test-existing.md" "Claude Activity" "- Session note"
+if head -1 "$test_dir/test-existing.md" | grep -q "Some existing notes"; then
+  echo "  PASS: existing content preserved"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: existing content was overwritten"
+  FAIL=$((FAIL + 1))
+fi
+
+if grep -q "^## Claude Activity$" "$test_dir/test-existing.md"; then
+  echo "  PASS: new section added to existing file"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: new section not added to existing file"
+  FAIL=$((FAIL + 1))
+fi
+
+# Test section insertion before another section
+cat > "$test_dir/test-multi.md" <<'TESTEOF'
+## Claude Activity
+- First item
+
+## Other Section
+- Other stuff
+TESTEOF
+
+obsidian_append_section "$test_dir/test-multi.md" "Claude Activity" "- Second item"
+# Verify "Second item" appears before "Other Section"
+second_line=$(grep -n "Second item" "$test_dir/test-multi.md" | head -1 | cut -d: -f1)
+other_line=$(grep -n "## Other Section" "$test_dir/test-multi.md" | head -1 | cut -d: -f1)
+if [[ "$second_line" -lt "$other_line" ]]; then
+  echo "  PASS: content inserted before next section"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: content not inserted before next section"
+  FAIL=$((FAIL + 1))
+fi
+
+# Cleanup
+rm -rf "$test_dir"
+
+echo ""
+echo "Results: $PASS passed, $FAIL failed"
+if [[ $FAIL -gt 0 ]]; then exit 1; fi

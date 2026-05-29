@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Shared library for Obsidian integration hooks and skills.
+# Source this file relative to its own location:
+#   source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+OBSIDIAN_CONFIG="$HOME/.claude/obsidian.json"
+
+obsidian_load_config() {
+  if [[ ! -f "$OBSIDIAN_CONFIG" ]]; then
+    return 1
+  fi
+
+  local config
+  config=$(cat "$OBSIDIAN_CONFIG")
+
+  if ! echo "$config" | jq empty 2>/dev/null; then
+    return 1
+  fi
+
+  local raw_vault
+  raw_vault=$(echo "$config" | jq -r '.vault // empty')
+  if [[ -z "$raw_vault" ]]; then
+    return 1
+  fi
+
+  # Expand ~ to HOME
+  OBSIDIAN_VAULT="${raw_vault/#\~/$HOME}"
+  OBSIDIAN_DAILY_NOTES="$OBSIDIAN_VAULT/$(echo "$config" | jq -r '.dailyNotes // "Daily Notes"')"
+  OBSIDIAN_PROJECTS_ROOT="$OBSIDIAN_VAULT/$(echo "$config" | jq -r '.projectsRoot // "Projects"')"
+  OBSIDIAN_MAPPINGS=$(echo "$config" | jq -r '.projectMappings // {}')
+
+  export OBSIDIAN_VAULT OBSIDIAN_DAILY_NOTES OBSIDIAN_PROJECTS_ROOT OBSIDIAN_MAPPINGS
+}
+
+obsidian_resolve_project() {
+  local cwd="$1"
+
+  # Must be under ~/Projects/ to resolve
+  local projects_prefix="$HOME/Projects/"
+  if [[ "$cwd" != "$projects_prefix"* ]]; then
+    echo ""
+    return 0
+  fi
+
+  # Strip home/Projects prefix to get project key
+  local project_key="${cwd#$projects_prefix}"
+
+  # Strip trailing slashes
+  project_key="${project_key%/}"
+
+  # Handle worktree paths: strip --worktrees/* or --claude-worktrees/*
+  project_key=$(echo "$project_key" | sed -E 's/--[a-z-]*worktrees\/[^/]+//')
+  # Clean up any double slashes or trailing slashes from stripping
+  project_key=$(echo "$project_key" | sed -E 's|/+|/|g; s|/$||')
+
+  # Check projectMappings for an override
+  local mapped
+  mapped=$(echo "$OBSIDIAN_MAPPINGS" | jq -r --arg key "$project_key" '.[$key] // empty')
+
+  if [[ -n "$mapped" ]]; then
+    echo "$OBSIDIAN_PROJECTS_ROOT/$mapped"
+  else
+    echo "$OBSIDIAN_PROJECTS_ROOT/$project_key"
+  fi
+}
+
+obsidian_ensure_daily() {
+  local today
+  today=$(date +%Y-%m-%d)
+  local daily_path="$OBSIDIAN_DAILY_NOTES/$today.md"
+
+  if [[ ! -d "$OBSIDIAN_DAILY_NOTES" ]]; then
+    mkdir -p "$OBSIDIAN_DAILY_NOTES"
+  fi
+
+  if [[ ! -f "$daily_path" ]]; then
+    touch "$daily_path"
+  fi
+
+  echo "$daily_path"
+}
+
+obsidian_append_section() {
+  local file="$1"
+  local heading="$2"
+  local content="$3"
+
+  # Ensure parent directory exists
+  mkdir -p "$(dirname "$file")"
+
+  # Use mkdir as atomic lock (works on macOS without flock)
+  local lockdir="${file}.lock"
+  local max_wait=5
+  local waited=0
+  while ! mkdir "$lockdir" 2>/dev/null; do
+    sleep 1
+    ((waited++))
+    if [[ $waited -ge $max_wait ]]; then
+      echo "Failed to acquire lock on $file" >&2
+      return 1
+    fi
+  done
+  if [[ ! -f "$file" ]]; then
+    # New file: write heading + content
+    printf '## %s\n%s\n' "$heading" "$content" > "$file"
+    rmdir "$lockdir" 2>/dev/null
+  elif grep -q "^## ${heading}$" "$file"; then
+    # Section exists: find it and append before next ## or EOF
+    local tmp
+    tmp=$(mktemp)
+    awk -v heading="## ${heading}" -v content="$content" '
+      BEGIN { found=0; inserted=0 }
+      {
+        if ($0 == heading) {
+          found=1
+          print
+          next
+        }
+        if (found && !inserted && /^## /) {
+          printf "\n%s\n\n", content
+          inserted=1
+          found=0
+        }
+        print
+      }
+      END {
+        if (found && !inserted) {
+          printf "\n%s\n", content
+        }
+      }
+    ' "$file" > "$tmp"
+    if ! mv "$tmp" "$file"; then
+      rm -f "$tmp"
+      rmdir "$lockdir" 2>/dev/null
+      return 1
+    fi
+    rmdir "$lockdir" 2>/dev/null
+  else
+    # Section does not exist: append at end
+    printf '\n## %s\n%s\n' "$heading" "$content" >> "$file"
+    rmdir "$lockdir" 2>/dev/null
+  fi
+}
