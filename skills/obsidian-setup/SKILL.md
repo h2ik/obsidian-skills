@@ -55,11 +55,13 @@ ls -1 "<expanded_vault_path>"
 - **`dailyNotes`** — default `Daily Notes`. If a folder like `Daily Notes`, `Daily`, `Journal`, or `Dailies` exists, suggest it. If none exists, keep the default and note the folder will be created on first use.
 - **`projectsRoot`** — default `Projects`. If a folder like `Projects`, `Work`, or `Areas` exists, suggest it.
 
+`projectsBase` is the local filesystem root (not in the vault) where the user checks out their repos — default `~/Projects`. Auto-resolution only fires for working directories under this path. Ask whether the user keeps their repos somewhere other than `~/Projects` (e.g. `~/code`, `~/src`, `~/dev`); if so, set `projectsBase` to that path. Most users keep the default.
+
 Present the detected/default values and let the user confirm or override each. Don't force a second round of questions if the defaults are obviously right — show them and ask for a single confirmation.
 
 ## Step 4: Project Mappings (Optional)
 
-`projectMappings` translates a working-directory path under `~/Projects/` into a vault folder name when they differ in case or spelling. Example: the repo `~/Projects/devops/houston` maps to the vault folder `devops/Houston`.
+`projectMappings` translates a project key (the path under `projectsBase`) into a vault folder name when they differ in case or spelling. Example: with the default base, the repo `~/Projects/devops/houston` has the key `devops/houston`, which maps to the vault folder `devops/Houston`.
 
 This is optional and most users start with none. Ask once whether the user wants to add any mappings now; if they decline, write an empty object. They can always add more later by editing the file.
 
@@ -73,6 +75,7 @@ Write `~/.claude/obsidian.json`. Store the vault path exactly as the user gave i
 {
   "vault": "~/Library/Mobile Documents/com~apple~CloudDocs/Obsidian/Brain",
   "dailyNotes": "Daily Notes",
+  "projectsBase": "~/Projects",
   "projectsRoot": "Projects",
   "projectMappings": {
     "devops/houston": "devops/Houston"

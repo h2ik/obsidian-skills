@@ -16,7 +16,7 @@ A `SessionStart` hook also auto-loads the current project's notes on startup and
 
 ## How it works
 
-Notes are organized by project under your vault's `Projects/` root. A project folder is resolved from your working directory: anything under `~/Projects/<namespace>/<repo>` maps to `<projectsRoot>/<namespace>/<repo>` in the vault (with optional name overrides via `projectMappings`). Each project keeps freeform notes plus a `sessions/` subfolder of dated session logs.
+Notes are organized by project under your vault's `Projects/` root. A project folder is resolved from your working directory: the path after your local `projectsBase` (default `~/Projects`) becomes the project key, which maps to the same path under `projectsRoot` in the vault. For example, with the defaults, `~/Projects/h2ik/obsidian-skills` maps to `Projects/h2ik/obsidian-skills`. Both sides are configurable — `projectsBase` is the local filesystem root your repos are checked out under, and `projectsRoot` is the vault folder they land in. Git worktree segments (`--worktrees/<name>`, `--claude-worktrees/<name>`) are stripped from the key so a worktree resolves to the same folder as its main checkout. To send a project key to a different vault folder, add an entry to `projectMappings` (full key → folder). Each project keeps freeform notes plus a `sessions/` subfolder of dated session logs.
 
 ## Installation
 
@@ -47,12 +47,13 @@ Notes are organized by project under your vault's `Projects/` root. A project fo
    |-------|----------|-------------|
    | `vault` | yes | Absolute path to your vault root. `~` is expanded. |
    | `dailyNotes` | no (default `Daily Notes`) | Daily-notes folder, relative to the vault. |
-   | `projectsRoot` | no (default `Projects`) | Projects folder, relative to the vault. |
-   | `projectMappings` | no | Map a working-dir path (`namespace/repo`) to a vault folder name when they differ. |
+   | `projectsBase` | no (default `~/Projects`) | Local filesystem root your repos are checked out under. `~` is expanded. |
+   | `projectsRoot` | no (default `Projects`) | Projects folder in the vault, relative to the vault root. |
+   | `projectMappings` | no | Map a project key (path under `projectsBase`, e.g. `namespace/repo`) to a different vault folder. |
 
 3. `jq` must be on your PATH — the hooks and skills use it to read the config.
 
-That's it. Open a session inside a project under `~/Projects/` and your notes load automatically.
+That's it. Open a session inside a project under your `projectsBase` (default `~/Projects/`) and your notes load automatically.
 
 ## Vault layout
 
@@ -71,7 +72,7 @@ YourVault/
 
 - `jq`
 - A vault that lives on the local filesystem (iCloud Drive paths are fine)
-- Projects checked out under `~/Projects/` for auto-resolution
+- Repos checked out under your `projectsBase` (default `~/Projects/`) for auto-resolution
 
 ## License
 

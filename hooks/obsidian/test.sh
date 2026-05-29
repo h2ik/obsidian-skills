@@ -77,6 +77,33 @@ assert_eq "non-project dir returns empty" "" "$result"
 result=$(obsidian_resolve_project "$HOME/Downloads")
 assert_eq "Downloads returns empty" "" "$result"
 
+# --- Test custom projectsBase override ---
+echo "=== projectsBase override ==="
+
+SAVED_BASE="$OBSIDIAN_PROJECTS_BASE"
+
+# A repo under a custom base resolves; the old ~/Projects path no longer does
+OBSIDIAN_PROJECTS_BASE="$HOME/code"
+result=$(obsidian_resolve_project "$HOME/code/labs/agents")
+assert_eq "custom base resolves project" "$OBSIDIAN_PROJECTS_ROOT/labs/agents" "$result"
+
+result=$(obsidian_resolve_project "$HOME/Projects/labs/agents")
+assert_eq "custom base ignores ~/Projects" "" "$result"
+
+# Mappings and worktree stripping still apply under a custom base
+result=$(obsidian_resolve_project "$HOME/code/devops/houston")
+assert_eq "custom base honors mappings" "$OBSIDIAN_PROJECTS_ROOT/devops/Houston" "$result"
+
+result=$(obsidian_resolve_project "$HOME/code/devops/houston--worktrees/fix-bug")
+assert_eq "custom base strips worktree suffix" "$OBSIDIAN_PROJECTS_ROOT/devops/Houston" "$result"
+
+# Empty base falls back to ~/Projects
+OBSIDIAN_PROJECTS_BASE=""
+result=$(obsidian_resolve_project "$HOME/Projects/labs/agents")
+assert_eq "empty base falls back to ~/Projects" "$OBSIDIAN_PROJECTS_ROOT/labs/agents" "$result"
+
+OBSIDIAN_PROJECTS_BASE="$SAVED_BASE"
+
 # --- Test obsidian_ensure_daily ---
 echo "=== obsidian_ensure_daily ==="
 

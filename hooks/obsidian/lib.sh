@@ -29,20 +29,26 @@ obsidian_load_config() {
   OBSIDIAN_PROJECTS_ROOT="$OBSIDIAN_VAULT/$(echo "$config" | jq -r '.projectsRoot // "Projects"')"
   OBSIDIAN_MAPPINGS=$(echo "$config" | jq -r '.projectMappings // {}')
 
-  export OBSIDIAN_VAULT OBSIDIAN_DAILY_NOTES OBSIDIAN_PROJECTS_ROOT OBSIDIAN_MAPPINGS
+  # Local filesystem root where repos are checked out. Tilde-expanded.
+  local raw_base
+  raw_base=$(echo "$config" | jq -r '.projectsBase // "~/Projects"')
+  OBSIDIAN_PROJECTS_BASE="${raw_base/#\~/$HOME}"
+  OBSIDIAN_PROJECTS_BASE="${OBSIDIAN_PROJECTS_BASE%/}"
+
+  export OBSIDIAN_VAULT OBSIDIAN_DAILY_NOTES OBSIDIAN_PROJECTS_ROOT OBSIDIAN_MAPPINGS OBSIDIAN_PROJECTS_BASE
 }
 
 obsidian_resolve_project() {
   local cwd="$1"
 
-  # Must be under ~/Projects/ to resolve
-  local projects_prefix="$HOME/Projects/"
+  # Must be under the configured projects base to resolve
+  local projects_prefix="${OBSIDIAN_PROJECTS_BASE:-$HOME/Projects}/"
   if [[ "$cwd" != "$projects_prefix"* ]]; then
     echo ""
     return 0
   fi
 
-  # Strip home/Projects prefix to get project key
+  # Strip projects base prefix to get project key
   local project_key="${cwd#$projects_prefix}"
 
   # Strip trailing slashes
