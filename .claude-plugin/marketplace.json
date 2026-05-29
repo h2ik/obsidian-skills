@@ -1,0 +1,18 @@
+{
+  "name": "obsidian-skills",
+  "description": "Obsidian vault integration for Claude Code — project context loading, note capture, session wrap-up, and Slack standups",
+  "owner": {
+    "name": "Jon Whitcraft"
+  },
+  "plugins": [
+    {
+      "name": "obsidian-skills",
+      "description": "Skills and hooks that connect Claude Code to an Obsidian vault: auto-load project notes at session start, save notes, wrap up sessions, and generate standups",
+      "version": "1.0.0",
+      "source": "./",
+      "author": {
+        "name": "Jon Whitcraft"
+      }
+    }
+  ]
+}
