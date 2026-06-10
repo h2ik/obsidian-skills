@@ -38,7 +38,7 @@ Use these paths directly — no manual config reading or tilde expansion needed.
 
 **If `resolve.sh` returns `{}` (empty object), the config is missing or invalid.** Stop and tell the user to run `/obsidian-setup` (or the `obsidian-setup` skill) to point this plugin at their vault — none of the Obsidian skills work until that exists.
 
-See `references/obsidian-vault.md` for wikilink format and safety rules.
+See `../../references/obsidian-vault.md` for wikilink format and safety rules.
 
 ## Why This Matters
 

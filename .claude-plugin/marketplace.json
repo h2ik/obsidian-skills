@@ -8,8 +8,8 @@
     {
       "name": "obsidian-skills",
       "description": "Skills and hooks that connect Claude Code to an Obsidian vault: auto-load project notes at session start, save notes, wrap up sessions, and generate standups",
-      "version": "1.0.0",
-      "source": "./",
+      "version": "1.1.0",
+      "source": "./plugins/obsidian-skills",
       "author": {
         "name": "Jon Whitcraft"
       }

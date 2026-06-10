@@ -1,0 +1,38 @@
+{
+  "name": "obsidian-skills",
+  "version": "1.1.0",
+  "description": "Skills and hooks that connect Codex to an Obsidian vault: auto-load project notes at session start, save notes, wrap up sessions, and generate standups.",
+  "author": {
+    "name": "Jon Whitcraft"
+  },
+  "repository": "https://github.com/h2ik/obsidian-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "obsidian",
+    "notes",
+    "knowledge-management",
+    "standup",
+    "session-context",
+    "codex"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Obsidian Skills",
+    "shortDescription": "Connect Codex sessions to an Obsidian vault.",
+    "longDescription": "Use Obsidian Skills to load project notes into Codex sessions, capture decisions, write session summaries, and generate standups from daily notes.",
+    "developerName": "Jon Whitcraft",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Set up Obsidian for this project.",
+      "Save this decision to Obsidian.",
+      "Wrap up this session in Obsidian."
+    ],
+    "brandColor": "#7C3AED",
+    "screenshots": []
+  }
+}

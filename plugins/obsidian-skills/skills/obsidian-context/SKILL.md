@@ -37,7 +37,7 @@ Use these paths directly — no manual config reading or tilde expansion needed.
 
 For cross-project loading, pass the target project's path instead of `$PWD`.
 
-See `references/obsidian-vault.md` for wikilink format and safety rules.
+See `../../references/obsidian-vault.md` for wikilink format and safety rules.
 
 ## Why This Matters
 

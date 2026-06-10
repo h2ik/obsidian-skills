@@ -20,7 +20,7 @@ Brain/
   Projects/
     {namespace}/{project}/      # e.g., devops/Houston/
       sessions/                 # Per-session logs (Folder Notes folder)
-        sessions.md             # Folder Notes base note — reverse-chrono wikilink index
+        sessions.md             # Folder Notes base note - reverse-chrono wikilink index
         YYYY-MM-DD-<slug>.md   # Individual session files
       *.md                      # User/Claude notes (design-decisions, gotchas, etc.)
 ```
@@ -46,9 +46,9 @@ Each project stores session logs as individual files in a `sessions/` subdirecto
 
 ## Safety Rules
 
-- **Append-only for daily notes** — read first, then append. Never overwrite.
-- **Session files are write-once** — each session gets its own file under `sessions/`. Never modify an existing session file.
-- **Session index is prepend-only** — new entries go at the top of `sessions/sessions.md`. Read first, then prepend. Never reorder or remove entries.
+- **Append-only for daily notes** - read first, then append. Never overwrite.
+- **Session files are write-once** - each session gets its own file under `sessions/`. Never modify an existing session file.
+- **Session index is prepend-only** - new entries go at the top of `sessions/sessions.md`. Read first, then prepend. Never reorder or remove entries.
 - **Use the Read tool** to read existing files before modifying them. Do not use `cat` in Bash.
 - **Create directories with `mkdir -p`** before writing to a project folder that may not exist yet.
 - **The SessionStart hook auto-loads context** on startup/resume, so the current project's notes are already in context at session start. Skills don't need to re-read them unless cross-loading another project.

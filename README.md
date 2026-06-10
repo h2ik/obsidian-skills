@@ -1,6 +1,6 @@
 # obsidian-skills
 
-Claude Code plugin that connects your sessions to an [Obsidian](https://obsidian.md) vault. It auto-loads project notes when a session starts, lets you capture notes and decisions mid-session, writes an end-of-session summary, and turns your daily notes into a Slack standup.
+Claude Code and Codex plugin that connects your sessions to an [Obsidian](https://obsidian.md) vault. It auto-loads project notes when a session starts, lets you capture notes and decisions mid-session, writes an end-of-session summary, and turns your daily notes into a Slack standup. This repo ships marketplace metadata for both clients: `.claude-plugin/` for Claude Code, and `.agents/plugins/marketplace.json` plus `plugins/obsidian-skills/.codex-plugin/plugin.json` for Codex. Both clients use the same shared skills, hooks, and Obsidian config.
 
 ## What's in the box
 
@@ -20,10 +20,12 @@ Notes are organized by project under your vault's `Projects/` root. A project fo
 
 ## Installation
 
+### Claude Code
+
 1. Add the marketplace and install the plugin:
 
    ```
-   /plugin marketplace add jonwhitcraft/obsidian-skills
+   /plugin marketplace add h2ik/obsidian-skills
    /plugin install obsidian-skills
    ```
 
@@ -40,7 +42,7 @@ Notes are organized by project under your vault's `Projects/` root. A project fo
    Prefer to do it by hand? Copy the example and edit it:
 
    ```bash
-   cp obsidian.json.example ~/.claude/obsidian.json
+   cp plugins/obsidian-skills/obsidian.json.example ~/.claude/obsidian.json
    ```
 
    | Field | Required | Description |
@@ -54,6 +56,29 @@ Notes are organized by project under your vault's `Projects/` root. A project fo
 3. `jq` must be on your PATH — the hooks and skills use it to read the config.
 
 That's it. Open a session inside a project under your `projectsBase` (default `~/Projects/`) and your notes load automatically.
+
+### Codex
+
+1. Add the Codex marketplace and install the plugin:
+
+   ```bash
+   codex plugin marketplace add h2ik/obsidian-skills
+   codex plugin add obsidian-skills@obsidian-skills
+   ```
+
+   (Or add a local clone: `codex plugin marketplace add /path/to/obsidian-skills`.)
+
+   Codex reads the marketplace entry from `.agents/plugins/marketplace.json` in this repo and the plugin manifest from `plugins/obsidian-skills/.codex-plugin/plugin.json`.
+
+2. Create the Obsidian config by asking Codex:
+
+   ```
+   set up obsidian
+   ```
+
+   The Codex plugin uses the same `obsidian-setup`, `obsidian-context`, `obsidian-note`, `wrap-up`, and `standup` skills. The current config path is shared with the Claude plugin at `~/.claude/obsidian.json`.
+
+3. `jq` must be on your PATH.
 
 ## Vault layout
 
