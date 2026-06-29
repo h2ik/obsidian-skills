@@ -252,6 +252,28 @@ fi
 
 rm -rf "$stub_dir"
 
+# --- Test resolve.sh CLI fields ---
+echo "=== resolve.sh CLI fields ==="
+
+RESOLVE="$SCRIPT_DIR/resolve.sh"
+stub2_dir=$(mktemp -d)
+# Stub obsidian that always fails => CLI unavailable
+cat > "$stub2_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+exit 1
+STUBEOF
+chmod +x "$stub2_dir/obsidian"
+
+out=$(PATH="$stub2_dir:$PATH" bash "$RESOLVE" "$HOME/Downloads" 2>/dev/null || echo '{}')
+cli_avail=$(echo "$out" | jq -r 'if has("cliAvailable") then .cliAvailable else "MISSING" end')
+assert_eq "cliAvailable false without CLI" "false" "$cli_avail"
+cli_daily=$(echo "$out" | jq -r '.dailyNotePathCli // "MISSING"')
+assert_eq "dailyNotePathCli empty without CLI" "" "$cli_daily"
+fallback_daily=$(echo "$out" | jq -r '.dailyNotePath // "MISSING"')
+assert_not_empty "dailyNotePath fallback still populated" "$fallback_daily"
+
+rm -rf "$stub2_dir"
+
 # Cleanup
 rm -rf "$test_dir"
 
