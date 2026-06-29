@@ -10,6 +10,8 @@ allowed-tools:
   - Bash(ls:*)
   - Glob
   - AskUserQuestion
+  - Bash(obsidian:*)
+  - Bash(${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh:*)
 ---
 
 ## Why This Matters
@@ -18,18 +20,15 @@ Standup messages are a chore — you already logged what you did in Obsidian dai
 
 ## Step 1: Load Obsidian Config
 
-Read `~/.claude/obsidian.json` to get the vault path and daily notes folder. The config looks like:
+Run `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh` to get resolved paths as JSON (same contract as the other Obsidian skills). The fields you need here:
 
-```json
-{
-  "vault": "~/Library/Mobile Documents/com~apple~CloudDocs/Obsidian/Brain",
-  "dailyNotes": "Daily Notes"
-}
-```
+- `vault`, `dailyNotes` — vault root and daily-notes folder
+- `cliAvailable` — whether the Obsidian CLI can be used
+- `today` — today's date
 
-**If `~/.claude/obsidian.json` is missing or invalid, stop** and tell the user to run `/obsidian-setup` (or the `obsidian-setup` skill) to create it — this skill can't find the vault without it.
+**If `resolve.sh` returns `{}` (empty object), stop** and tell the user to run `/obsidian-setup` — this skill can't find the vault without it.
 
-Expand `~` to `$HOME`. The daily notes path is `{vault}/{dailyNotes}/YYYY-MM-DD.md`.
+The daily notes path is `{vault}/{dailyNotes}/YYYY-MM-DD.md` for the filesystem fallback.
 
 ## Step 2: Determine the "Yesterday" Date
 
@@ -62,7 +61,12 @@ esac
 
 ## Step 3: Read Yesterday's Daily Note
 
-Read the daily note for the lookback date. Pull content from the **entire file** — all sections, all bullets. This is the raw material for the Yesterday section.
+Read the daily note for the lookback date.
+
+- **If `cliAvailable` is true:** the CLI cannot read an arbitrary past date directly, so read the file at `{vault}/{dailyNotes}/{lookback_date}.md` with the Read tool. (The CLI's `daily:*` commands target today's note; for a specific past date, the filesystem path is correct and the folder/format already came from the user's config via `dailyNotes`.)
+- **Otherwise:** read the same path with the Read tool.
+
+Pull content from the **entire file** — all sections, all bullets. This is the raw material for the Yesterday section.
 
 If the file doesn't exist or is empty, note that and let the user know: "No daily note found for YYYY-MM-DD. What did you work on yesterday?"
 
