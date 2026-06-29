@@ -4,6 +4,19 @@
 
 Run `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh` to get all resolved paths as JSON. See skill instructions for the output schema.
 
+## CLI Capability Layer
+
+When the Obsidian app is running and CLI mode is enabled (Settings → General → Command Line Interface), `resolve.sh` reports `cliAvailable: true` and a `dailyNotePathCli` resolved from the user's actual daily-notes config. When the app is closed or CLI mode is off, `cliAvailable` is `false`, `dailyNotePathCli` is empty, and skills fall back to filesystem behavior using `dailyNotePath`.
+
+Helper functions in `lib.sh` (each gates on `obsidian_cli_available` and returns non-zero when unavailable, signalling the caller to fall back):
+
+- `obsidian_search <query>` — JSON array of vault-relative paths matching content. Spans the whole vault; filter to a project by `projectDir` prefix.
+- `obsidian_daily_path` — absolute path to today's daily note per the user's config.
+- `obsidian_daily_append <content>` — heading-aware append to `## Claude Activity` in the daily note.
+- `obsidian_backlinks <file>` / `obsidian_tags` — graph queries as JSON.
+
+**Rule:** Prefer the CLI when `cliAvailable` is true; otherwise use the documented filesystem fallback. Never let a skill hard-fail because the CLI is absent.
+
 ## Wikilinks
 
 Obsidian wikilinks connect notes in the graph view. Always use the display-name form so notes read naturally:
