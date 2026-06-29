@@ -57,7 +57,7 @@ Resolution order (stop at first match):
 1. Check `projectMappings` values for a case-insensitive match
 2. Check `projectMappings` keys for a case-insensitive match
 3. Search for a folder name match under `{vault}/{projectsRoot}` (recursive, case-insensitive)
-4. **If `cliAvailable` is true and the request reads as a topic, not a folder** (e.g. "what do we know about JWKS"), run `obsidian search query="<topic>" format=json` and present the matching notes. To scope to one project, filter the returned paths to those beginning with the project's vault-relative path. This finds notes by *content*, which the folder-name match in step 3 cannot.
+4. **If `cliAvailable` is true and the request reads as a topic, not a folder** (e.g. "what do we know about JWKS"), run `obsidian search query="<topic>" format=json` and present the matching notes. To scope to one project, pass `path="<project-vault-relative-path>"` to limit results server-side (e.g. `obsidian search query="<topic>" path="Projects/devops/Houston" format=json`). This finds notes by *content*, which the folder-name match in step 3 cannot.
 5. No match → list available project folders and ask the user to clarify
 
 ## Step 2: Read Project Notes

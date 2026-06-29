@@ -87,7 +87,7 @@ If cwd is not under `~/Projects/`, write a generic bullet without a project link
 
 **Append logic:**
 
-- **If `cliAvailable` is true:** Run `obsidian daily:read` to check whether `## Claude Activity` already exists. Then run `obsidian daily:append content="..."` with your bullets. If the section did not already exist, prepend a `## Claude Activity` line to the content so the first append creates the section. This uses the user's real daily-notes config (date format, folder, template) via `dailyNotePathCli`, and the append is atomic.
+- **If `cliAvailable` is true:** Run `obsidian daily:read` to check whether `## Claude Activity` already exists. Then run `obsidian daily:append content="..."` with your bullets. If the section did not already exist, prepend a `## Claude Activity` line to the content so the first append creates the section. The CLI targets today's daily note resolved from the user's real daily-notes config (date format, folder, template) — `dailyNotePathCli` is where it lands — and the append is atomic.
 - **If `cliAvailable` is false:** Use the filesystem path. Read the daily note at `dailyNotePath` first. If `## Claude Activity` exists, append new bullets after the last line in that section (before the next `##` or EOF). If it doesn't exist, add the section at the end. Never duplicate the heading.
 
 ## Step 3: Update the Project Session Log
