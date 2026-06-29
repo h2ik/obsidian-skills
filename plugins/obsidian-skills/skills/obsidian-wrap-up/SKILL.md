@@ -12,6 +12,7 @@ allowed-tools:
   - Bash(mkdir:*)
   - Bash(jq:*)
   - Bash(${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh:*)
+  - Bash(obsidian:*)
   - Glob
 ---
 
@@ -30,7 +31,9 @@ Run `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh` to get all resolved paths 
   "dailyNotePath": "...", // today's daily note path
   "sessionsDir": "...",   // project sessions directory
   "today": "YYYY-MM-DD",  // today's date
-  "remoteUrl": "..."      // HTTPS URL of git remote origin (empty if no remote)
+  "remoteUrl": "...",      // HTTPS URL of git remote origin (empty if no remote)
+  "cliAvailable": true,    // whether the Obsidian CLI resolves a vault (app running + CLI mode on)
+  "dailyNotePathCli": "..."// CLI-resolved daily note path, empty if cliAvailable is false
 }
 ```
 
@@ -82,7 +85,10 @@ Append brief wikilinked bullets under `## Claude Activity`. The wikilink target 
 
 If cwd is not under `~/Projects/`, write a generic bullet without a project link.
 
-**Append logic:** Read the file first. If `## Claude Activity` exists, append new bullets after the last line in that section (before the next `##` or EOF). If it doesn't exist, add the section at the end. Never duplicate the heading.
+**Append logic:**
+
+- **If `cliAvailable` is true:** Run `obsidian daily:read` to check whether `## Claude Activity` already exists. Then run `obsidian daily:append content="..."` with your bullets. If the section did not already exist, prepend a `## Claude Activity` line to the content so the first append creates the section. This uses the user's real daily-notes config (date format, folder, template) via `dailyNotePathCli`, and the append is atomic.
+- **If `cliAvailable` is false:** Use the filesystem path. Read the daily note at `dailyNotePath` first. If `## Claude Activity` exists, append new bullets after the last line in that section (before the next `##` or EOF). If it doesn't exist, add the section at the end. Never duplicate the heading.
 
 ## Step 3: Update the Project Session Log
 
