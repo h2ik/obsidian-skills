@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(jq:*)
   - Bash(find:*)
   - Bash(${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh:*)
+  - Bash(obsidian:*)
   - Glob
   - AskUserQuestion
 ---
@@ -27,7 +28,9 @@ Run `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/resolve.sh` to get all resolved paths 
   "projectDisplay": "...",// display name (e.g., "devops/Houston")
   "dailyNotePath": "...", // today's daily note path
   "sessionsDir": "...",   // project sessions directory
-  "today": "YYYY-MM-DD"   // today's date
+  "today": "YYYY-MM-DD",   // today's date
+  "cliAvailable": true,    // whether the Obsidian CLI resolves a vault (app running + CLI mode on)
+  "dailyNotePathCli": "..."// CLI-resolved daily note path, empty if cliAvailable is false
 }
 ```
 
@@ -54,7 +57,8 @@ Resolution order (stop at first match):
 1. Check `projectMappings` values for a case-insensitive match
 2. Check `projectMappings` keys for a case-insensitive match
 3. Search for a folder name match under `{vault}/{projectsRoot}` (recursive, case-insensitive)
-4. No match → list available project folders and ask the user to clarify
+4. **If `cliAvailable` is true and the request reads as a topic, not a folder** (e.g. "what do we know about JWKS"), run `obsidian search query="<topic>" format=json` and present the matching notes. To scope to one project, filter the returned paths to those beginning with the project's vault-relative path. This finds notes by *content*, which the folder-name match in step 3 cannot.
+5. No match → list available project folders and ask the user to clarify
 
 ## Step 2: Read Project Notes
 
@@ -92,6 +96,12 @@ After presenting the raw content, briefly note:
 - How many notes were loaded
 - Key topics covered
 - Cross-project wikilinks found (these signal related projects)
+
+When `cliAvailable` is true, also surface graph context for the resolved project:
+- Run `obsidian backlinks path="<project-vault-relative-note>" format=json` for the project's main note(s) to list what links *into* this project.
+- Run `obsidian tags format=json` and mention tags relevant to the project.
+
+These are real graph queries — include them only when the CLI is available; otherwise skip silently (the folder-name flow still works).
 
 When displaying file paths in the summary heading or notes listing, format them as clickable `obsidian://` URIs:
 
