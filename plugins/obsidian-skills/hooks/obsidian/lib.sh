@@ -160,7 +160,8 @@ obsidian_cli_available() {
     return 1
   fi
   # A running app resolves a vault; a closed app fails here.
-  if obsidian vault >/dev/null 2>&1 && [[ -n "$(obsidian vault 2>/dev/null)" ]]; then
+  local vault_out
+  if vault_out=$(obsidian vault 2>/dev/null) && [[ -n "$vault_out" ]]; then
     _OBSIDIAN_CLI_CACHE="yes"
     return 0
   fi
