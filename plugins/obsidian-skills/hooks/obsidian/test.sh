@@ -196,6 +196,62 @@ else
   FAIL=$((FAIL + 1))
 fi
 
+# --- Test obsidian_cli_available (stubbed binary) ---
+echo "=== obsidian_cli_available ==="
+
+stub_dir=$(mktemp -d)
+
+# Stub that resolves a vault (app running)
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+case "$1" in
+  vault) echo "name	Brain"; exit 0 ;;
+  vaults) echo "Brain"; exit 0 ;;
+  daily:path) echo "2026-06-29.md"; exit 0 ;;
+  daily:read) echo ""; exit 0 ;;
+  daily:append) exit 0 ;;
+  search) echo '["Projects/devops/Houston/notes.md","Daily Notes/2026-06-29.md"]'; exit 0 ;;
+  backlinks) echo '[]'; exit 0 ;;
+  tags) echo '[]'; exit 0 ;;
+  *) exit 1 ;;
+esac
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+if PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available; then
+  echo "  PASS: cli_available true when stub resolves vault"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: cli_available should be true with working stub"
+  FAIL=$((FAIL + 1))
+fi
+
+# Stub that fails vault resolution (app closed)
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+exit 1
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+if PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available; then
+  echo "  FAIL: cli_available should be false when vault fails"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: cli_available false when stub vault fails"
+  PASS=$((PASS + 1))
+fi
+
+# No obsidian on PATH at all
+if PATH="/usr/bin:/bin" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available 2>/dev/null; then
+  echo "  FAIL: cli_available should be false with no obsidian on PATH"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: cli_available false with no obsidian on PATH"
+  PASS=$((PASS + 1))
+fi
+
+rm -rf "$stub_dir"
+
 # Cleanup
 rm -rf "$test_dir"
 
