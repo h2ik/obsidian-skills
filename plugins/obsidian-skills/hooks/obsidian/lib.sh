@@ -159,9 +159,12 @@ obsidian_cli_available() {
     _OBSIDIAN_CLI_CACHE="no"
     return 1
   fi
-  # A running app resolves a vault; a closed app fails here.
+  # A running app prints tab-delimited key/value metadata (name<TAB>...,
+  # path<TAB>..., ...) and exits 0. A CLOSED app also exits 0 but prints the
+  # plain sentence "Vault not found." to stdout, so exit status and non-empty
+  # output are insufficient to tell them apart — require the machine format.
   local vault_out
-  if vault_out=$(obsidian vault 2>/dev/null) && [[ -n "$vault_out" ]]; then
+  if vault_out=$(obsidian vault 2>/dev/null) && [[ "$vault_out" == *$'\t'* ]]; then
     _OBSIDIAN_CLI_CACHE="yes"
     return 0
   fi
@@ -182,8 +185,9 @@ obsidian_daily_path() {
   local rel
   rel=$(obsidian daily:path 2>/dev/null) || return 1
   [[ -z "$rel" ]] && return 1
-  # daily:path is vault-relative to the daily-notes folder; join with the dir.
-  echo "$OBSIDIAN_DAILY_NOTES/$rel"
+  # daily:path is vault-relative to the vault ROOT (e.g. "Daily Notes/2026-07-16.md"),
+  # so join with the vault root, not the daily-notes folder.
+  echo "$OBSIDIAN_VAULT/$rel"
 }
 
 # Heading-aware append to the daily note's "## Claude Activity" section.

@@ -205,9 +205,9 @@ stub_dir=$(mktemp -d)
 cat > "$stub_dir/obsidian" <<'STUBEOF'
 #!/usr/bin/env bash
 case "$1" in
-  vault) echo "name	Brain"; exit 0 ;;
+  vault) printf 'name\tBrain\npath\t/tmp/vault\nfiles\t1\nfolders\t1\nsize\t1\n'; exit 0 ;;
   vaults) echo "Brain"; exit 0 ;;
-  daily:path) echo "2026-06-29.md"; exit 0 ;;
+  daily:path) echo "Daily Notes/2026-06-29.md"; exit 0 ;;
   daily:read) echo ""; exit 0 ;;
   daily:append) exit 0 ;;
   search) echo '["Projects/devops/Houston/notes.md","Daily Notes/2026-06-29.md"]'; exit 0 ;;
@@ -226,18 +226,20 @@ else
   FAIL=$((FAIL + 1))
 fi
 
-# Stub that fails vault resolution (app closed)
+# Stub mimicking a CLOSED app: the real CLI prints "Vault not found." to
+# STDOUT and exits 0 (NOT non-zero). Regression guard for the false positive.
 cat > "$stub_dir/obsidian" <<'STUBEOF'
 #!/usr/bin/env bash
-exit 1
+echo "Vault not found."
+exit 0
 STUBEOF
 chmod +x "$stub_dir/obsidian"
 
 if PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available; then
-  echo "  FAIL: cli_available should be false when vault fails"
+  echo "  FAIL: cli_available should be false on the 'Vault not found.' sentinel"
   FAIL=$((FAIL + 1))
 else
-  echo "  PASS: cli_available false when stub vault fails"
+  echo "  PASS: cli_available false on 'Vault not found.' sentinel (stdout, exit 0)"
   PASS=$((PASS + 1))
 fi
 
@@ -250,6 +252,22 @@ else
   PASS=$((PASS + 1))
 fi
 
+# obsidian_daily_path joins daily:path (vault-root-relative) with the vault
+# root, NOT the daily-notes folder, so the folder name is not doubled.
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+case "$1" in
+  vault) printf 'name\tBrain\npath\t/tmp/vault\n'; exit 0 ;;
+  daily:path) echo "Daily Notes/2026-06-29.md"; exit 0 ;;
+  *) exit 1 ;;
+esac
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+result=$(PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_daily_path)
+assert_eq "daily_path joins against vault root (no doubled folder)" \
+  "$OBSIDIAN_VAULT/Daily Notes/2026-06-29.md" "$result"
+
 rm -rf "$stub_dir"
 
 # --- Test resolve.sh CLI fields ---
@@ -257,10 +275,11 @@ echo "=== resolve.sh CLI fields ==="
 
 RESOLVE="$SCRIPT_DIR/resolve.sh"
 stub2_dir=$(mktemp -d)
-# Stub obsidian that always fails => CLI unavailable
+# Stub mimicking a closed app (prints the sentinel, exits 0) => CLI unavailable
 cat > "$stub2_dir/obsidian" <<'STUBEOF'
 #!/usr/bin/env bash
-exit 1
+echo "Vault not found."
+exit 0
 STUBEOF
 chmod +x "$stub2_dir/obsidian"
 
