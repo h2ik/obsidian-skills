@@ -1,0 +1,67 @@
+{
+  "planPath": "docs/superpowers/plans/2026-06-29-obsidian-cli-integration.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "Task 1: CLI detection and helpers in lib.sh",
+      "status": "completed",
+      "description": "**Goal:** Add obsidian_cli_available + 5 capability helpers to lib.sh, gated to degrade when CLI absent.\n\n**Files:** Modify plugins/obsidian-skills/hooks/obsidian/lib.sh; Test plugins/obsidian-skills/hooks/obsidian/test.sh\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/hooks/obsidian/lib.sh\",\"plugins/obsidian-skills/hooks/obsidian/test.sh\"],\"verifyCommand\":\"bash plugins/obsidian-skills/hooks/obsidian/test.sh\",\"acceptanceCriteria\":[\"cli_available true only when obsidian on PATH and vault resolves\",\"result cached per run\",\"helpers return non-zero when CLI unavailable\",\"existing tests pass\"]}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "Task 2: Enrich resolve.sh with CLI fields",
+      "status": "completed",
+      "blockedBy": [0],
+      "description": "**Goal:** resolve.sh emits cliAvailable (bool) and dailyNotePathCli without breaking existing fields.\n\n**Files:** Modify plugins/obsidian-skills/hooks/obsidian/resolve.sh; Test test.sh\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/hooks/obsidian/resolve.sh\",\"plugins/obsidian-skills/hooks/obsidian/test.sh\"],\"verifyCommand\":\"bash plugins/obsidian-skills/hooks/obsidian/test.sh\",\"acceptanceCriteria\":[\"cliAvailable true + dailyNotePathCli populated when CLI available\",\"cliAvailable false + empty cli path + fallback dailyNotePath populated otherwise\",\"existing fields unchanged\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 3: Update reference doc with CLI contract",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Document CLI layer, enriched JSON schema, fallback rule in references/obsidian-vault.md.\n\n**Files:** Modify plugins/obsidian-skills/references/obsidian-vault.md\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/references/obsidian-vault.md\"],\"verifyCommand\":\"grep -c 'cliAvailable\\\\|dailyNotePathCli\\\\|obsidian_search\\\\|obsidian_daily_append' plugins/obsidian-skills/references/obsidian-vault.md\",\"acceptanceCriteria\":[\"documents cliAvailable + dailyNotePathCli fields\",\"documents 5 helpers and gate-then-fallback rule\",\"states CLI requires app running + CLI mode\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 4: Add content search + graph queries to obsidian-context",
+      "status": "completed",
+      "blockedBy": [1, 2],
+      "description": "**Goal:** obsidian-context uses obsidian_search + backlinks/tags with folder-name find fallback.\n\n**Files:** Modify plugins/obsidian-skills/skills/obsidian-context/SKILL.md\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/skills/obsidian-context/SKILL.md\"],\"verifyCommand\":\"grep -c 'obsidian_search\\\\|obsidian search\\\\|cliAvailable\\\\|backlinks' plugins/obsidian-skills/skills/obsidian-context/SKILL.md\",\"acceptanceCriteria\":[\"schema block documents new fields\",\"content-search step added with projectDir filter + fallback\",\"backlinks/tags surfaced when CLI available\",\"allowed-tools permits Bash(obsidian:*)\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 5: Use CLI daily-note append in obsidian-wrap-up",
+      "status": "completed",
+      "blockedBy": [1, 2],
+      "description": "**Goal:** wrap-up writes ## Claude Activity via CLI when available (heading-aware), file I/O fallback. Sessions stay file I/O.\n\n**Files:** Modify plugins/obsidian-skills/skills/obsidian-wrap-up/SKILL.md\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/skills/obsidian-wrap-up/SKILL.md\"],\"verifyCommand\":\"grep -c 'cliAvailable\\\\|daily:append\\\\|dailyNotePathCli' plugins/obsidian-skills/skills/obsidian-wrap-up/SKILL.md\",\"acceptanceCriteria\":[\"schema documents new fields\",\"Step 2 prefers CLI append with heading-aware behavior + fallback\",\"session file/index steps unchanged\",\"allowed-tools permits Bash(obsidian:*)\"]}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 6: Switch standup to resolve.sh + CLI daily reads",
+      "status": "completed",
+      "blockedBy": [1, 2],
+      "description": "**Goal:** standup consumes resolve.sh JSON and uses CLI daily reads when available, date logic unchanged.\n\n**Files:** Modify plugins/obsidian-skills/skills/standup/SKILL.md\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/skills/standup/SKILL.md\"],\"verifyCommand\":\"grep -c 'resolve.sh\\\\|cliAvailable\\\\|daily:read' plugins/obsidian-skills/skills/standup/SKILL.md\",\"acceptanceCriteria\":[\"Step 1 uses resolve.sh instead of reading obsidian.json directly\",\"Step 3 reads lookback note via CLI when available else filesystem\",\"lookback-date logic unchanged\",\"allowed-tools permits Bash(obsidian:*) and resolve.sh\"]}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 7: Add CLI-mode nudge to obsidian-setup",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** obsidian-setup detects CLI availability and nudges to enable CLI mode (optional).\n\n**Files:** Modify plugins/obsidian-skills/skills/obsidian-setup/SKILL.md\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/skills/obsidian-setup/SKILL.md\"],\"verifyCommand\":\"grep -c 'Command Line Interface\\\\|obsidian vault\\\\|optional' plugins/obsidian-skills/skills/obsidian-setup/SKILL.md\",\"acceptanceCriteria\":[\"Step 6 detects CLI + prints enable nudge when off\",\"nudge names exact setting path\",\"wording makes CLI optional\",\"allowed-tools permits Bash(obsidian:*)\"]}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 8: Document CLI mode in README",
+      "status": "completed",
+      "description": "**Goal:** README explains optional CLI mode benefits and enable path.\n\n**Files:** Modify README.md\n\n```json:metadata\n{\"files\":[\"README.md\"],\"verifyCommand\":\"grep -c 'Command Line Interface\\\\|CLI mode' README.md\",\"acceptanceCriteria\":[\"CLI mode (optional) subsection with benefits + enable path\",\"Requirements mentions CLI as optional\"]}\n```"
+    },
+    {
+      "id": 8,
+      "subject": "Task 9: Bump plugin and marketplace versions",
+      "status": "completed",
+      "blockedBy": [0, 1, 2, 3, 4, 5, 6, 7],
+      "description": "**Goal:** Bump to 1.2.0 across the three version-bearing manifests.\n\n**Files:** Modify plugins/obsidian-skills/.claude-plugin/plugin.json, plugins/obsidian-skills/.codex-plugin/plugin.json, .claude-plugin/marketplace.json\n\n```json:metadata\n{\"files\":[\"plugins/obsidian-skills/.claude-plugin/plugin.json\",\"plugins/obsidian-skills/.codex-plugin/plugin.json\",\".claude-plugin/marketplace.json\"],\"verifyCommand\":\"grep -rh '\\\"version\\\"' plugins/obsidian-skills/.claude-plugin/plugin.json plugins/obsidian-skills/.codex-plugin/plugin.json .claude-plugin/marketplace.json\",\"acceptanceCriteria\":[\"all three manifests show 1.2.0\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-06-29"
+}

@@ -45,6 +45,13 @@ fi
 DAILY_NOTE_PATH="$OBSIDIAN_DAILY_NOTES/$TODAY.md"
 VAULT_NAME=$(basename "$OBSIDIAN_VAULT")
 
+CLI_AVAILABLE=false
+DAILY_NOTE_PATH_CLI=""
+if obsidian_cli_available; then
+  CLI_AVAILABLE=true
+  DAILY_NOTE_PATH_CLI=$(obsidian_daily_path || true)
+fi
+
 jq -n \
   --arg vault "$OBSIDIAN_VAULT" \
   --arg vaultName "$VAULT_NAME" \
@@ -56,6 +63,8 @@ jq -n \
   --arg sessionsDir "$SESSIONS_DIR" \
   --arg today "$TODAY" \
   --arg remoteUrl "$REMOTE_URL" \
+  --arg cliAvailable "$CLI_AVAILABLE" \
+  --arg dailyNotePathCli "$DAILY_NOTE_PATH_CLI" \
   '{
     vault: $vault,
     vaultName: $vaultName,
@@ -66,5 +75,7 @@ jq -n \
     dailyNotePath: $dailyNotePath,
     sessionsDir: $sessionsDir,
     today: $today,
-    remoteUrl: $remoteUrl
+    remoteUrl: $remoteUrl,
+    cliAvailable: ($cliAvailable == "true"),
+    dailyNotePathCli: $dailyNotePathCli
   }'

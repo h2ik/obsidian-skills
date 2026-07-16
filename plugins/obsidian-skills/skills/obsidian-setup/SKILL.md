@@ -9,6 +9,7 @@ allowed-tools:
   - Bash(ls:*)
   - Bash(test:*)
   - Bash(jq:*)
+  - Bash(obsidian:*)
   - AskUserQuestion
 ---
 
@@ -92,6 +93,19 @@ Confirm the file parses and report what was written:
 ```bash
 jq empty ~/.claude/obsidian.json && echo "Config valid"
 ```
+
+### Optional: CLI mode
+
+The Obsidian CLI makes the skills smarter (vault-wide content search, accurate daily-note resolution, graph queries). It is **optional** — every skill falls back to direct file access without it.
+
+Check whether it's available:
+
+```bash
+command -v obsidian >/dev/null 2>&1 && obsidian vault >/dev/null 2>&1 && echo "CLI_OK" || echo "CLI_OFF"
+```
+
+- **CLI_OK** → tell the user CLI mode is active; the skills will use it automatically.
+- **CLI_OFF** → nudge them (don't block): "For smarter search and daily-note handling, open Obsidian → Settings → General → Command Line Interface and enable it. The skills work without it, but it makes them better."
 
 Then tell the user:
 - Where the config was written

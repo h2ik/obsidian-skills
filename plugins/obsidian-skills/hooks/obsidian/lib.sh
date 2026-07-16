@@ -147,3 +147,69 @@ obsidian_append_section() {
     rmdir "$lockdir" 2>/dev/null
   fi
 }
+
+# Cache: "" = unknown, "yes" = available, "no" = unavailable
+_OBSIDIAN_CLI_CACHE="${_OBSIDIAN_CLI_CACHE:-}"
+
+obsidian_cli_available() {
+  if [[ "$_OBSIDIAN_CLI_CACHE" == "yes" ]]; then return 0; fi
+  if [[ "$_OBSIDIAN_CLI_CACHE" == "no" ]]; then return 1; fi
+
+  if ! command -v obsidian >/dev/null 2>&1; then
+    _OBSIDIAN_CLI_CACHE="no"
+    return 1
+  fi
+  # A running app prints tab-delimited key/value metadata (name<TAB>...,
+  # path<TAB>..., ...) and exits 0. A CLOSED app also exits 0 but prints the
+  # plain sentence "Vault not found." to stdout, so exit status and non-empty
+  # output are insufficient to tell them apart — require the machine format.
+  local vault_out
+  if vault_out=$(obsidian vault 2>/dev/null) && [[ "$vault_out" == *$'\t'* ]]; then
+    _OBSIDIAN_CLI_CACHE="yes"
+    return 0
+  fi
+  _OBSIDIAN_CLI_CACHE="no"
+  return 1
+}
+
+# Vault-wide content search. Echoes a JSON array of vault-relative paths.
+obsidian_search() {
+  local query="$1"
+  obsidian_cli_available || return 1
+  obsidian search query="$query" format=json 2>/dev/null
+}
+
+# Echoes the absolute path to today's daily note, per the user's daily-notes config.
+obsidian_daily_path() {
+  obsidian_cli_available || return 1
+  local rel
+  rel=$(obsidian daily:path 2>/dev/null) || return 1
+  [[ -z "$rel" ]] && return 1
+  # daily:path is vault-relative to the vault ROOT (e.g. "Daily Notes/2026-07-16.md"),
+  # so join with the vault root, not the daily-notes folder.
+  echo "$OBSIDIAN_VAULT/$rel"
+}
+
+# Heading-aware append to the daily note's "## Claude Activity" section.
+obsidian_daily_append() {
+  local content="$1"
+  obsidian_cli_available || return 1
+  local existing
+  existing=$(obsidian daily:read 2>/dev/null) || return 1
+  if ! grep -q '^## Claude Activity$' <<<"$existing"; then
+    content=$'## Claude Activity\n'"$content"
+  fi
+  obsidian daily:append content="$content" 2>/dev/null
+}
+
+# Graph queries. Echo JSON.
+obsidian_backlinks() {
+  local file="$1"
+  obsidian_cli_available || return 1
+  obsidian backlinks path="$file" format=json 2>/dev/null
+}
+
+obsidian_tags() {
+  obsidian_cli_available || return 1
+  obsidian tags format=json 2>/dev/null
+}

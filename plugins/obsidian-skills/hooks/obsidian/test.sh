@@ -196,6 +196,103 @@ else
   FAIL=$((FAIL + 1))
 fi
 
+# --- Test obsidian_cli_available (stubbed binary) ---
+echo "=== obsidian_cli_available ==="
+
+stub_dir=$(mktemp -d)
+
+# Stub that resolves a vault (app running)
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+case "$1" in
+  vault) printf 'name\tBrain\npath\t/tmp/vault\nfiles\t1\nfolders\t1\nsize\t1\n'; exit 0 ;;
+  vaults) echo "Brain"; exit 0 ;;
+  daily:path) echo "Daily Notes/2026-06-29.md"; exit 0 ;;
+  daily:read) echo ""; exit 0 ;;
+  daily:append) exit 0 ;;
+  search) echo '["Projects/devops/Houston/notes.md","Daily Notes/2026-06-29.md"]'; exit 0 ;;
+  backlinks) echo '[]'; exit 0 ;;
+  tags) echo '[]'; exit 0 ;;
+  *) exit 1 ;;
+esac
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+if PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available; then
+  echo "  PASS: cli_available true when stub resolves vault"
+  PASS=$((PASS + 1))
+else
+  echo "  FAIL: cli_available should be true with working stub"
+  FAIL=$((FAIL + 1))
+fi
+
+# Stub mimicking a CLOSED app: the real CLI prints "Vault not found." to
+# STDOUT and exits 0 (NOT non-zero). Regression guard for the false positive.
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+echo "Vault not found."
+exit 0
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+if PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available; then
+  echo "  FAIL: cli_available should be false on the 'Vault not found.' sentinel"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: cli_available false on 'Vault not found.' sentinel (stdout, exit 0)"
+  PASS=$((PASS + 1))
+fi
+
+# No obsidian on PATH at all
+if PATH="/usr/bin:/bin" _OBSIDIAN_CLI_CACHE="" obsidian_cli_available 2>/dev/null; then
+  echo "  FAIL: cli_available should be false with no obsidian on PATH"
+  FAIL=$((FAIL + 1))
+else
+  echo "  PASS: cli_available false with no obsidian on PATH"
+  PASS=$((PASS + 1))
+fi
+
+# obsidian_daily_path joins daily:path (vault-root-relative) with the vault
+# root, NOT the daily-notes folder, so the folder name is not doubled.
+cat > "$stub_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+case "$1" in
+  vault) printf 'name\tBrain\npath\t/tmp/vault\n'; exit 0 ;;
+  daily:path) echo "Daily Notes/2026-06-29.md"; exit 0 ;;
+  *) exit 1 ;;
+esac
+STUBEOF
+chmod +x "$stub_dir/obsidian"
+
+result=$(PATH="$stub_dir:$PATH" _OBSIDIAN_CLI_CACHE="" obsidian_daily_path)
+assert_eq "daily_path joins against vault root (no doubled folder)" \
+  "$OBSIDIAN_VAULT/Daily Notes/2026-06-29.md" "$result"
+
+rm -rf "$stub_dir"
+
+# --- Test resolve.sh CLI fields ---
+echo "=== resolve.sh CLI fields ==="
+
+RESOLVE="$SCRIPT_DIR/resolve.sh"
+stub2_dir=$(mktemp -d)
+# Stub mimicking a closed app (prints the sentinel, exits 0) => CLI unavailable
+cat > "$stub2_dir/obsidian" <<'STUBEOF'
+#!/usr/bin/env bash
+echo "Vault not found."
+exit 0
+STUBEOF
+chmod +x "$stub2_dir/obsidian"
+
+out=$(PATH="$stub2_dir:$PATH" bash "$RESOLVE" "$HOME/Downloads" 2>/dev/null || echo '{}')
+cli_avail=$(echo "$out" | jq -r 'if has("cliAvailable") then .cliAvailable else "MISSING" end')
+assert_eq "cliAvailable false without CLI" "false" "$cli_avail"
+cli_daily=$(echo "$out" | jq -r '.dailyNotePathCli // "MISSING"')
+assert_eq "dailyNotePathCli empty without CLI" "" "$cli_daily"
+fallback_daily=$(echo "$out" | jq -r '.dailyNotePath // "MISSING"')
+assert_not_empty "dailyNotePath fallback still populated" "$fallback_daily"
+
+rm -rf "$stub2_dir"
+
 # Cleanup
 rm -rf "$test_dir"
 

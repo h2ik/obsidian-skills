@@ -18,6 +18,10 @@ A `SessionStart` hook also auto-loads the current project's notes on startup and
 
 Notes are organized by project under your vault's `Projects/` root. A project folder is resolved from your working directory: the path after your local `projectsBase` (default `~/Projects`) becomes the project key, which maps to the same path under `projectsRoot` in the vault. For example, with the defaults, `~/Projects/h2ik/obsidian-skills` maps to `Projects/h2ik/obsidian-skills`. Both sides are configurable — `projectsBase` is the local filesystem root your repos are checked out under, and `projectsRoot` is the vault folder they land in. Git worktree segments (`--worktrees/<name>`, `--claude-worktrees/<name>`) are stripped from the key so a worktree resolves to the same folder as its main checkout. To send a project key to a different vault folder, add an entry to `projectMappings` (full key → folder). Each project keeps freeform notes plus a `sessions/` subfolder of dated session logs.
 
+## CLI mode (optional)
+
+If you have the Obsidian app open with CLI mode enabled (**Settings → General → Command Line Interface**), the skills use the [Obsidian CLI](https://help.obsidian.md) for vault-wide content search, daily-note resolution that honors your daily-notes plugin config (date format, folder, template), and graph queries (backlinks, tags). This is entirely optional — when the app is closed or CLI mode is off, the skills fall back to reading and writing your vault files directly, exactly as before.
+
 ## Installation
 
 ### Claude Code
@@ -96,6 +100,7 @@ YourVault/
 ## Requirements
 
 - `jq`
+- (Optional) The Obsidian CLI with CLI mode enabled, for smarter search and daily-note handling
 - A vault that lives on the local filesystem (iCloud Drive paths are fine)
 - Repos checked out under your `projectsBase` (default `~/Projects/`) for auto-resolution
 
