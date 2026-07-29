@@ -54,8 +54,10 @@ obsidian_resolve_project() {
   # Strip trailing slashes
   project_key="${project_key%/}"
 
-  # Handle worktree paths: strip --worktrees/* or --claude-worktrees/*
-  project_key=$(echo "$project_key" | sed -E 's/--[a-z-]*worktrees\/[^/]+//')
+  # Handle worktree paths so a worktree resolves to its parent project:
+  #  - sibling convention: <project>--worktrees/<branch> or <project>--claude-worktrees/<branch>
+  #  - nested convention:  <project>/.claude/worktrees/<branch> (Claude Code) or <project>/.git/worktrees/<branch>
+  project_key=$(echo "$project_key" | sed -E 's/--[a-z-]*worktrees\/[^/]+//; s|/\.[a-z]+/worktrees/[^/]+||')
   # Clean up any double slashes or trailing slashes from stripping
   project_key=$(echo "$project_key" | sed -E 's|/+|/|g; s|/$||')
 
