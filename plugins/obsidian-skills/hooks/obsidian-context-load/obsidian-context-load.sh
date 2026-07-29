@@ -33,7 +33,8 @@ while IFS= read -r -d '' f; do
 done < <(find "$PROJECT_DIR" -maxdepth 1 -name "*.md" -print0 | xargs -0 ls -t 2>/dev/null | tr '\n' '\0')
 
 SESSIONS_DIR="$PROJECT_DIR/sessions"
-if [[ ${#MD_FILES[@]} -eq 0 && ! -d "$SESSIONS_DIR" ]]; then
+TECH_DEBT_INDEX="$PROJECT_DIR/tech-debt/tech-debt.md"
+if [[ ${#MD_FILES[@]} -eq 0 && ! -d "$SESSIONS_DIR" && ! -f "$TECH_DEBT_INDEX" ]]; then
   exit 0
 fi
 
@@ -45,18 +46,35 @@ MAX_CHARS=10000
 CONTEXT="## Obsidian Context: $PROJECT_DISPLAY"$'\n\n'
 TRUNCATED=false
 
-for f in "${MD_FILES[@]}"; do
-  FILENAME=$(basename "$f")
-  FILE_CONTENT=$(cat "$f")
-  ENTRY="### $FILENAME"$'\n'"$FILE_CONTENT"$'\n\n'
-
-  if [[ $(( ${#CONTEXT} + ${#ENTRY} )) -gt $MAX_CHARS ]]; then
-    TRUNCATED=true
-    break
+# Tech debt loads first, ahead of the freeform notes. It is the one file in a
+# project folder that is a live to-do list rather than a record, and the loop
+# below can exhaust MAX_CHARS on two long design docs -- every block after that
+# point is gated on TRUNCATED and silently skipped. Only the generated index is
+# injected (titles, status, priority, age); the item bodies are one link away and
+# would cost roughly 30x more for detail that is rarely needed up front.
+TECH_DEBT_MAX_CHARS=4000
+if [[ -f "$TECH_DEBT_INDEX" ]]; then
+  TD_CONTENT=$(cat "$TECH_DEBT_INDEX")
+  if [[ ${#TD_CONTENT} -gt $TECH_DEBT_MAX_CHARS ]]; then
+    TD_CONTENT="${TD_CONTENT:0:$TECH_DEBT_MAX_CHARS}"$'\n''[Index truncated -- open tech-debt/tech-debt.md for the full list]'
   fi
+  CONTEXT+="### tech-debt/tech-debt.md (index)"$'\n'"$TD_CONTENT"$'\n\n'
+fi
 
-  CONTEXT+="$ENTRY"
-done
+if [[ ${#MD_FILES[@]} -gt 0 ]]; then
+  for f in "${MD_FILES[@]}"; do
+    FILENAME=$(basename "$f")
+    FILE_CONTENT=$(cat "$f")
+    ENTRY="### $FILENAME"$'\n'"$FILE_CONTENT"$'\n\n'
+
+    if [[ $(( ${#CONTEXT} + ${#ENTRY} )) -gt $MAX_CHARS ]]; then
+      TRUNCATED=true
+      break
+    fi
+
+    CONTEXT+="$ENTRY"
+  done
+fi
 
 # Read session index and recent session files
 if [[ -d "$SESSIONS_DIR" && "$TRUNCATED" != true ]]; then

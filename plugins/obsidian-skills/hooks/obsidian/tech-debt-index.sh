@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Regenerates a project's tech-debt index note from the frontmatter of its items.
+#
+# Usage: tech-debt-index.sh <projectDir>
+#
+# Reads:  <projectDir>/tech-debt/*.md  (open items)
+#         <projectDir>/tech-debt/done/*.md  (closed items)
+# Writes: <projectDir>/tech-debt/tech-debt.md  (the Folder Notes base note)
+#
+# The index is always derived, never hand-edited — that way it cannot drift from
+# the items it describes. Each item's display label comes from its `# H1`, so a
+# title lives in exactly one place.
+
+set -euo pipefail
+
+PROJECT_DIR="${1:-}"
+if [[ -z "$PROJECT_DIR" ]]; then
+  echo "usage: tech-debt-index.sh <projectDir>" >&2
+  exit 2
+fi
+
+TD_DIR="$PROJECT_DIR/tech-debt"
+if [[ ! -d "$TD_DIR" ]]; then
+  echo "no tech-debt folder at $TD_DIR" >&2
+  exit 1
+fi
+
+INDEX="$TD_DIR/tech-debt.md"
+DONE_DIR="$TD_DIR/done"
+
+# How many closed items to list before collapsing the rest into a count. The
+# index is injected into every session by the SessionStart hook, so an unbounded
+# Done list would slowly crowd out the open work that actually needs attention.
+DONE_LIMIT="${TECH_DEBT_DONE_LIMIT:-10}"
+
+# Emits one TSV row per item: status, priority, type, created, closed, link, title
+# `link` is the path used inside the wikilink, relative to the tech-debt folder.
+parse_item() {
+  local file="$1" link="$2"
+  awk -v link="$link" '
+    BEGIN { fm=0; done_fm=0; title=""; status=""; priority=""; type=""; created=""; closed="" }
+    NR == 1 && $0 == "---" { fm=1; next }
+    fm && !done_fm && $0 == "---" { done_fm=1; next }
+    fm && !done_fm {
+      idx = index($0, ":")
+      if (idx > 0) {
+        key = substr($0, 1, idx - 1)
+        val = substr($0, idx + 1)
+        gsub(/^[ \t]+|[ \t]+$/, "", key)
+        gsub(/^[ \t]+|[ \t]+$/, "", val)
+        gsub(/^"|"$/, "", val)
+        if (key == "status")   status = val
+        if (key == "priority") priority = val
+        if (key == "type")     type = val
+        if (key == "created")  created = val
+        if (key == "closed")   closed = val
+      }
+      next
+    }
+    title == "" && /^# / { title = substr($0, 3) }
+    END {
+      if (title == "") title = link
+      # A literal | ends a wikilink alias early, and [ ] # ^ are link syntax.
+      gsub(/[|\[\]#^]/, "", title)
+      gsub(/[ \t]+/, " ", title)
+      gsub(/^ +| +$/, "", title)
+      if (status == "")   status = "todo"
+      if (priority == "") priority = "medium"
+      if (type == "")     type = "refactor"
+      # Tab is an IFS whitespace character, so bash `read` would collapse a run
+      # of tabs around an empty field and shift every later field left. Emit a
+      # placeholder instead of an empty field; the caller maps it back.
+      if (created == "")  created = "-"
+      if (closed == "")   closed = "-"
+      printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", status, priority, type, created, closed, link, title
+    }
+  ' "$file"
+}
+
+# Sortable priority rank so high work floats to the top of each section.
+priority_rank() {
+  case "$1" in
+    high)   echo 1 ;;
+    medium) echo 2 ;;
+    low)    echo 3 ;;
+    *)      echo 4 ;;
+  esac
+}
+
+ROWS_FILE=$(mktemp)
+trap 'rm -f "$ROWS_FILE"' EXIT
+
+collect() {
+  local dir="$1" prefix="$2"
+  [[ -d "$dir" ]] || return 0
+  local f base
+  for f in "$dir"/*.md; do
+    [[ -e "$f" ]] || continue
+    base=$(basename "$f" .md)
+    [[ "$prefix" == "" && "$base" == "tech-debt" ]] && continue
+    parse_item "$f" "${prefix}${base}" >> "$ROWS_FILE"
+  done
+}
+
+collect "$TD_DIR" ""
+collect "$DONE_DIR" "done/"
+
+# Render one section. Open sections sort by priority then oldest-created first,
+# so long-ignored high-priority debt is impossible to miss.
+render_open_section() {
+  local want_status="$1" heading="$2" body="" line rank
+  while IFS=$'\t' read -r status priority type created closed link title; do
+    [[ "$status" == "$want_status" ]] || continue
+    [[ "$created" == "-" ]] && created="unknown"
+    rank=$(priority_rank "$priority")
+    line="- [[$link|$title]] — $priority · $type · created $created"
+    body+="${rank}${created}"$'\t'"$line"$'\n'
+  done < "$ROWS_FILE"
+
+  [[ -z "$body" ]] && return 0
+  printf '## %s\n\n' "$heading"
+  printf '%s' "$body" | sort | cut -f2-
+  printf '\n'
+}
+
+render_done_section() {
+  local body="" line total shown
+  while IFS=$'\t' read -r status priority type created closed link title; do
+    [[ "$status" == "done" ]] || continue
+    [[ "$closed" == "-" ]] && closed="unknown"
+    line="- [[$link|$title]] — closed $closed"
+    body+="$closed"$'\t'"$line"$'\n'
+  done < "$ROWS_FILE"
+
+  [[ -z "$body" ]] && return 0
+  total=$(printf '%s' "$body" | grep -c '' || true)
+  printf '## Done\n\n'
+  # Newest closures first — they are the ones people ask about.
+  printf '%s' "$body" | sort -r | cut -f2- | head -n "$DONE_LIMIT"
+  shown=$(( total < DONE_LIMIT ? total : DONE_LIMIT ))
+  if (( total > shown )); then
+    printf -- '- … %d more in `done/`\n' $(( total - shown ))
+  fi
+  printf '\n'
+}
+
+{
+  printf '# Tech Debt\n\n'
+  printf '<!-- Generated by tech-debt-index.sh — edit the item notes, not this file. -->\n\n'
+  render_open_section "in-progress" "In Progress"
+  render_open_section "todo" "Open"
+  render_done_section
+  if [[ ! -s "$ROWS_FILE" ]]; then
+    printf 'No tech debt recorded yet.\n'
+  fi
+} > "$INDEX.tmp"
+
+mv "$INDEX.tmp" "$INDEX"
+echo "$INDEX"

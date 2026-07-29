@@ -35,6 +35,10 @@ Brain/
       sessions/                 # Per-session logs (Folder Notes folder)
         sessions.md             # Folder Notes base note - reverse-chrono wikilink index
         YYYY-MM-DD-<slug>.md   # Individual session files
+      tech-debt/                # One note per debt item (Folder Notes folder)
+        tech-debt.md            # Generated index - status/priority/age, never hand-edited
+        <action-title>.md       # Open items
+        done/<action-title>.md  # Closed items
       *.md                      # User/Claude notes (design-decisions, gotchas, etc.)
 ```
 
@@ -56,6 +60,16 @@ Each project stores session logs as individual files in a `sessions/` subdirecto
 ```
 
 **Backwards compatibility:** Old `session-log.md` files at the project root still load on startup. New sessions always go to `sessions/`.
+
+## Tech Debt
+
+Each project stores tech debt as one note per item under `tech-debt/`, with `status`/`priority`/`type`/`created` frontmatter. Closed items move to `tech-debt/done/`. The `tech-debt` skill owns this folder; see its SKILL.md for the item format.
+
+`tech-debt/tech-debt.md` is the Folder Notes base note and is **generated** by `${CLAUDE_PLUGIN_ROOT}/hooks/obsidian/tech-debt-index.sh <projectDir>` from item frontmatter. Hand edits to it are discarded on the next regeneration - change the items instead.
+
+The SessionStart hook injects this index (and only the index - never item bodies) ahead of the project's root notes, because it is the one file in a project folder that is a live to-do list rather than a record, and the root-note loop can exhaust the char budget before reaching it.
+
+**Older projects** may still keep a single `tech-debt.md` at the project root. That file loads like any other root note; migrate it into the folder rather than adding to both.
 
 ## Safety Rules
 

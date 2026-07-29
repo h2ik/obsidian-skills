@@ -1,7 +1,7 @@
 {
   "name": "obsidian-skills",
-  "version": "1.2.0",
-  "description": "Skills and hooks that connect Codex to an Obsidian vault: auto-load project notes at session start, save notes, wrap up sessions, and generate standups.",
+  "version": "1.3.0",
+  "description": "Skills and hooks that connect Codex to an Obsidian vault: auto-load project notes at session start, save notes, track tech debt, wrap up sessions, and generate standups.",
   "author": {
     "name": "Jon Whitcraft"
   },

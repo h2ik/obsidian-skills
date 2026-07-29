@@ -9,6 +9,7 @@ Claude Code and Codex plugin that connects your sessions to an [Obsidian](https:
 | `obsidian-setup` | "set up obsidian", "/obsidian-setup" | Interactively creates the config file (`~/.claude/obsidian.json`) |
 | `obsidian-context` | "load context", "what do we know about X" | Loads notes for the current or another project into the session |
 | `obsidian-note` | "remember this", "save that", "note this" | Saves a note or decision to the project's vault folder |
+| `tech-debt` | "that's tech debt", "clean this up later", "what debt is open" | Tracks deferred work as one note per item under `tech-debt/`, with status and priority |
 | `wrap-up` | "wrap up", "done for now", "/wrap-up" | Writes a session summary to the daily note and `sessions/` folder |
 | `standup` | "standup", "daily update" | Builds a Slack standup from yesterday's daily note |
 
@@ -94,8 +95,14 @@ YourVault/
       sessions/
         sessions.md                  # reverse-chrono index
         YYYY-MM-DD-<slug>.md         # individual session logs
+      tech-debt/
+        tech-debt.md                 # generated index (status, priority, age)
+        <action-title>.md            # one note per open debt item
+        done/<action-title>.md       # closed items
       *.md                           # design decisions, gotchas, etc.
 ```
+
+Tech-debt items carry `status` (`todo`/`in-progress`/`done`), `priority` (`high`/`medium`/`low`), `type` (`bug`/`refactor`/`architecture`/`ops`/`security`/`testing`/`docs`), and `created` frontmatter, so Obsidian search and Dataview can query them. The index note is regenerated from that frontmatter by `hooks/obsidian/tech-debt-index.sh` — the SessionStart hook loads the index only, keeping the item bodies out of your context until you ask for one.
 
 ## Requirements
 

@@ -64,17 +64,21 @@ Resolution order (stop at first match):
 
 1. Find all `.md` files in the resolved project folder (top-level only — subdirectories may be sub-projects)
 2. Read each file using the Read tool
-3. Check for a `sessions/` subdirectory. If it exists:
+3. Check for a `tech-debt/` subdirectory. If it exists, read **only** `tech-debt/tech-debt.md` (the generated index). The item notes stay unread — the index already carries every title, status, priority, and age, and the bodies are long. Read an individual item only when the user asks about that specific piece of debt.
+4. Check for a `sessions/` subdirectory. If it exists:
    - Read `sessions/sessions.md` (the Folder Notes index)
    - Find the 3 most recent `.md` files in `sessions/` by modification time (excluding `sessions.md`). Use `ls -t` on the directory to sort by mtime.
    - Read each of those session files
-4. Present top-level notes first, then sessions grouped under their own heading:
+5. Present top-level notes first, then tech debt, then sessions grouped under their own heading:
 
 ```
 ## Obsidian Context: devops/Houston
 
 ### design-decisions.md
 [content]
+
+### tech-debt/tech-debt.md (index)
+[index content — open items with priority and age, plus closed count]
 
 ### Sessions
 

@@ -65,6 +65,8 @@ Resolve the project folder from cwd. Then decide on the file:
 
 Don't over-ask. If the intent is clear, just do it.
 
+**Deferred work belongs to the `tech-debt` skill, not here.** If the content is a known-imperfect thing left unfixed on purpose — a shortcut taken, a cleanup punted, a "we should really fix this eventually" — stop and use `tech-debt` instead. It writes one note per item under `tech-debt/` with status and priority so the item can be tracked and closed, which appending prose to a general note cannot do.
+
 ## Step 3: Write the Note
 
 - Create the project folder if it doesn't exist (`mkdir -p`)
