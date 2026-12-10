@@ -129,6 +129,83 @@ else
 fi
 rm -rf "$STATE"
 
+# --- trigger.sh ---
+echo "=== trigger.sh ==="
+
+TRIGGER="$SCRIPT_DIR/trigger.sh"
+RUNNER_CALLS="$TMP/runner.calls"
+cat > "$TMP/runner.sh" <<EOF
+#!/usr/bin/env bash
+echo "\$*" >> "$RUNNER_CALLS"
+EOF
+chmod +x "$TMP/runner.sh"
+APP_CWD="$TMP/Projects/acme/app"
+
+# Run trigger.sh with hook JSON. Args: trigger, cwd, transcript. Echo stdout.
+run_trigger() {
+  local trig="$1" cwd="$2" transcript="$3"
+  jq -n --arg cwd "$cwd" --arg tp "$transcript" '{session_id: "S1", transcript_path: $tp, cwd: $cwd}' \
+    | OBSIDIAN_AUTO_WRAPUP_RUNNER="$TMP/runner.sh" OBSIDIAN_AUTO_WRAPUP_FOREGROUND=1 bash "$TRIGGER" "$trig"
+}
+
+# Echo runner call count.
+runner_count() {
+  if [[ -f "$RUNNER_CALLS" ]]; then wc -l < "$RUNNER_CALLS" | tr -d ' '; else echo 0; fi
+}
+
+reset_trigger() {
+  rm -f "$RUNNER_CALLS"
+  rm -rf "$OBSIDIAN_AUTO_WRAPUP_STATE"
+  write_transcript
+}
+
+reset_trigger
+write_config '{"enabled":true}'
+out=$(OBSIDIAN_AUTO_WRAPUP=1 run_trigger idle "$APP_CWD" "$TRANSCRIPT"); rc=$?
+assert_eq "recursion guard: rc" "0" "$rc"
+assert_eq "recursion guard: no call" "0" "$(runner_count)"
+
+reset_trigger
+write_config '{"enabled":false}'
+run_trigger idle "$APP_CWD" "$TRANSCRIPT" >/dev/null
+assert_eq "disabled: no call" "0" "$(runner_count)"
+
+reset_trigger
+write_config '{"enabled":true,"triggers":["exit"]}'
+run_trigger idle "$APP_CWD" "$TRANSCRIPT" >/dev/null
+assert_eq "trigger not listed: no call" "0" "$(runner_count)"
+
+reset_trigger
+write_config '{"enabled":true}'
+run_trigger idle /tmp "$TRANSCRIPT" >/dev/null
+assert_eq "no project: no call" "0" "$(runner_count)"
+
+reset_trigger
+out=$(run_trigger exit "$APP_CWD" /nope); rc=$?
+assert_eq "missing transcript: rc" "0" "$rc"
+assert_eq "missing transcript: empty stdout" "" "$out"
+assert_eq "missing transcript: no call" "0" "$(runner_count)"
+
+reset_trigger
+write_config '{"enabled":true,"minUserMessages":5}'
+run_trigger exit "$APP_CWD" "$TRANSCRIPT" >/dev/null
+assert_eq "too few messages: no call" "0" "$(runner_count)"
+
+reset_trigger
+write_config '{"enabled":true}'
+aw_record_success S1 "$TRANSCRIPT"
+run_trigger exit "$APP_CWD" "$TRANSCRIPT" >/dev/null
+assert_eq "unchanged: no call" "0" "$(runner_count)"
+
+reset_trigger
+out=$(run_trigger idle "$APP_CWD" "$TRANSCRIPT"); rc=$?
+assert_eq "launches runner: rc" "0" "$rc"
+assert_eq "launches runner: empty stdout" "" "$out"
+assert_eq "launches runner: one call" "1" "$(runner_count)"
+assert_eq "launches runner: args" "idle S1 $TRANSCRIPT $APP_CWD" "$(cat "$RUNNER_CALLS" 2>/dev/null)"
+reset_trigger
+write_config
+
 # --- Totals ---
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
