@@ -5,13 +5,6 @@
 _AW_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$_AW_DIR/../obsidian/lib.sh"
 
-# Set stat format for this OS. GNU stat uses -c. BSD stat uses -f.
-if stat -c '%s' / >/dev/null 2>&1; then
-  _AW_STAT=(stat -c '%s:%Y')
-else
-  _AW_STAT=(stat -f '%z:%m')
-fi
-
 # Load obsidian config and autoWrapUp block. Return 1 if config is bad.
 aw_load_config() {
   obsidian_load_config || return 1
@@ -38,42 +31,54 @@ aw_log() {
   printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$sid" "$msg" >> "$(aw_state_dir)/auto-wrap-up.log"
 }
 
-# Echo <size>:<mtime> of file. Return 1 if file is not readable.
+# jq filter: real conversation lines. Drops meta lines and slash-command lines.
+_AW_REAL_LINES='
+  def is_command:
+    (.message.content | type) == "string"
+    and (.message.content | test("^\\s*<(command-name|command-message|local-command-)"));
+  inputs | fromjson? | select(.type == "user" or .type == "assistant")
+    | select(.isMeta != true) | select(is_command | not)
+'
+
+# Echo content sig of transcript: <real line count>:<last real uuid>.
+# Slash-command lines do not change it. Return 1 if file is not readable.
 aw_transcript_sig() {
   local path="$1"
   [[ -r "$path" ]] || return 1
-  "${_AW_STAT[@]}" "$path"
+  jq -R -n -r "[$_AW_REAL_LINES] | \"\\(length):\\(last.uuid // \"\")\"" "$path" 2>/dev/null
 }
 
-# Echo count of real user messages. Tool results do not count. Bad JSON lines are skipped.
+# Echo count of real user messages. Tool results and slash commands do not count.
 aw_count_user_messages() {
   local path="$1"
-  jq -R -n '
-    [inputs | fromjson? | select(.type == "user")
+  jq -R -n "
+    [$_AW_REAL_LINES | select(.type == \"user\")
       | .message.content
-      | select(type == "string" or (type == "array" and any(.[]; .type == "text")))]
+      | select(type == \"string\" or (type == \"array\" and any(.[]; .type == \"text\")))]
     | length
-  ' "$path" 2>/dev/null || echo 0
+  " "$path" 2>/dev/null || echo 0
 }
 
-# Return 0 if state file sig matches transcript sig now.
+# Return 0 if saved content sig matches transcript content sig now.
 aw_is_unchanged() {
   local sid="$1" path="$2"
   local state="$(aw_state_dir)/$sid.json"
   [[ -f "$state" ]] || return 1
   local now saved
   now=$(aw_transcript_sig "$path") || return 1
-  saved=$(jq -r '"\(.transcriptSize):\(.transcriptMtime)"' "$state" 2>/dev/null) || return 1
-  [[ "$now" == "$saved" ]]
+  saved=$(jq -r '.contentSig // empty' "$state" 2>/dev/null) || return 1
+  [[ -n "$saved" && "$now" == "$saved" ]]
 }
 
-# Write state file with transcript sig and run time.
+# Write state file with content sig and run time.
+# Arg 3: sig taken before the run. If empty, take sig now.
 aw_record_success() {
-  local sid="$1" path="$2"
-  local sig
-  sig=$(aw_transcript_sig "$path") || return 1
-  jq -n --argjson size "${sig%%:*}" --argjson mtime "${sig##*:}" --arg run "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '{transcriptSize: $size, transcriptMtime: $mtime, lastRun: $run}' > "$(aw_state_dir)/$sid.json"
+  local sid="$1" path="$2" sig="${3:-}"
+  if [[ -z "$sig" ]]; then
+    sig=$(aw_transcript_sig "$path") || return 1
+  fi
+  jq -n --arg sig "$sig" --arg run "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{contentSig: $sig, lastRun: $run}' > "$(aw_state_dir)/$sid.json"
 }
 
 # Delete state entries older than 7 days.
