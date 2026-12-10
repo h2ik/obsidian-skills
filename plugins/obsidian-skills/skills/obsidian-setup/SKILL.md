@@ -68,6 +68,27 @@ This is optional and most users start with none. Ask once whether the user wants
 
 If they do want mappings, collect them as `"working-dir-path": "Vault Folder Name"` pairs, e.g. `"devops/houston": "devops/Houston"`.
 
+## Step 4b: Auto Wrap-Up (Optional)
+
+Ask one yes/no question: "Run wrap-up automatically when a session is idle for 10 minutes and when it ends? It runs a background model call (Sonnet by default) each time."
+
+The default answer is no, because the feature spends tokens in the background.
+
+- **No** → write `"autoWrapUp": {"enabled": false}`.
+- **Yes** → write the full block with `"enabled": true`:
+
+```json
+"autoWrapUp": {
+  "enabled": true,
+  "triggers": ["idle", "exit"],
+  "idleMinutes": 10,
+  "model": "sonnet",
+  "minUserMessages": 3
+}
+```
+
+Tell the user that the log is at `~/.claude/obsidian-auto-wrapup/auto-wrap-up.log`, and that the hooks read the config on each trigger. A restart is not necessary.
+
 ## Step 5: Write the Config
 
 Write `~/.claude/obsidian.json`. Store the vault path exactly as the user gave it (keep `~` if they used it — `lib.sh` expands it at runtime). Pretty-print with 2-space indentation:
@@ -80,6 +101,9 @@ Write `~/.claude/obsidian.json`. Store the vault path exactly as the user gave i
   "projectsRoot": "Projects",
   "projectMappings": {
     "devops/houston": "devops/Houston"
+  },
+  "autoWrapUp": {
+    "enabled": false
   }
 }
 ```

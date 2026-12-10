@@ -23,6 +23,40 @@ Notes are organized by project under your vault's `Projects/` root. A project fo
 
 If you have the Obsidian app open with CLI mode enabled (**Settings → General → Command Line Interface**), the skills use the [Obsidian CLI](https://help.obsidian.md) for vault-wide content search, daily-note resolution that honors your daily-notes plugin config (date format, folder, template), and graph queries (backlinks, tags). This is entirely optional — when the app is closed or CLI mode is off, the skills fall back to reading and writing your vault files directly, exactly as before.
 
+## Auto wrap-up (optional)
+
+The plugin can run the `wrap-up` skill for you in the background. It runs when a session is idle and when a session ends, so a session that you forget to wrap up still gets a session note and a daily-note bullet. This feature is **off by default**, because each run is a model call that spends tokens.
+
+When it is on:
+
+- The `Notification` (`idle_prompt`) hook and the `SessionEnd` hook start a detached job. The hook returns at once, so exit is not slower.
+- The idle job waits `idleMinutes`. If you type again during that time, it stops.
+- The job forks your session headless (`claude -p --resume <id> --fork-session`) and runs `wrap-up` in Auto Mode. Your real session does not change. The fork is deleted after the run.
+- Each session gets one note, marked with `claude_session: <id>` frontmatter. Each run rewrites that note and replaces the bullet in today's daily note. A session that runs past midnight gets one bullet on each day that it was active.
+- A job does not run for a session that is not under `projectsBase`, a session with fewer than `minUserMessages` user messages, or a transcript that did not change since the last run.
+
+Turn it on in `~/.claude/obsidian.json` (or with `/obsidian-setup`):
+
+```json
+"autoWrapUp": {
+  "enabled": true,
+  "triggers": ["idle", "exit"],
+  "idleMinutes": 10,
+  "model": "sonnet",
+  "minUserMessages": 3
+}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turns the feature on. |
+| `triggers` | `["idle", "exit"]` | The events that start a run. |
+| `idleMinutes` | `10` | How long the session must stay idle before a run. |
+| `model` | `"sonnet"` | The model for the headless run. |
+| `minUserMessages` | `3` | Sessions with fewer user messages get no note. |
+
+The state and the log are in `~/.claude/obsidian-auto-wrapup/`. The log is `auto-wrap-up.log`, with one UTC line for each trigger and each result. To turn the feature off, set `"enabled": false`.
+
 ## Installation
 
 ### Claude Code

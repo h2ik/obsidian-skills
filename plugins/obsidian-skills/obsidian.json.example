@@ -5,5 +5,12 @@
   "projectsRoot": "Projects",
   "projectMappings": {
     "namespace/repo-name": "namespace/Display Name"
+  },
+  "autoWrapUp": {
+    "enabled": false,
+    "triggers": ["idle", "exit"],
+    "idleMinutes": 10,
+    "model": "sonnet",
+    "minUserMessages": 3
   }
 }
