@@ -206,6 +206,121 @@ assert_eq "launches runner: args" "idle S1 $TRANSCRIPT $APP_CWD" "$(cat "$RUNNER
 reset_trigger
 write_config
 
+# --- run.sh ---
+echo "=== run.sh ==="
+
+RUN="$SCRIPT_DIR/run.sh"
+CLAUDE_CALLS="$TMP/claude.calls"
+FORK_FILE="$HOME/.claude/projects/x/FORK1.jsonl"
+cat > "$TMP/claude-stub.sh" <<EOF
+#!/usr/bin/env bash
+{
+  echo "PWD=\$(pwd)"
+  echo "ARGS=\$*"
+  echo "AW=\${OBSIDIAN_AUTO_WRAPUP:-}"
+  echo "SID=\${OBSIDIAN_WRAPUP_SESSION_ID:-}"
+  echo "---"
+} >> "$CLAUDE_CALLS"
+n=\$(grep -c '^---\$' "$CLAUDE_CALLS")
+if [[ -n "\${STUB_TOUCH_PENDING:-}" && "\$n" == "1" ]]; then
+  touch "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.pending"
+fi
+mkdir -p "\$(dirname "$FORK_FILE")"
+touch "$FORK_FILE"
+echo '{"session_id":"FORK1","result":"auto wrap-up: sessions/x.md"}'
+exit \${STUB_RC:-0}
+EOF
+chmod +x "$TMP/claude-stub.sh"
+export OBSIDIAN_CLAUDE_BIN="$TMP/claude-stub.sh"
+export OBSIDIAN_AUTO_WRAPUP_IDLE_SECONDS=2
+
+claude_count() {
+  if [[ -f "$CLAUDE_CALLS" ]]; then grep -c '^---$' "$CLAUDE_CALLS"; else echo 0; fi
+}
+
+reset_run() {
+  rm -f "$CLAUDE_CALLS" "$FORK_FILE"
+  rm -rf "$OBSIDIAN_AUTO_WRAPUP_STATE"
+  mkdir -p "$OBSIDIAN_AUTO_WRAPUP_STATE"
+  write_transcript
+  write_config '{"enabled":true}'
+}
+
+exists() { [[ -e "$1" ]] && echo yes || echo no; }
+RUNLOG="$OBSIDIAN_AUTO_WRAPUP_STATE/auto-wrap-up.log"
+
+# exit runs fork
+reset_run
+bash "$RUN" exit S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "exit runs fork: one call" "1" "$(claude_count)"
+calls="$(cat "$CLAUDE_CALLS" 2>/dev/null)"
+assert_eq "exit runs fork: resume and fork flags" "yes" "$([[ "$calls" == *"--resume S1 --fork-session --model sonnet"* ]] && echo yes || echo no)"
+assert_eq "exit runs fork: add-dir vault with space" "yes" "$([[ "$calls" == *"--add-dir $VAULT "* ]] && echo yes || echo no)"
+assert_eq "exit runs fork: cwd" "yes" "$(grep -qxF "PWD=$APP_CWD" "$CLAUDE_CALLS" 2>/dev/null && echo yes || echo no)"
+assert_eq "exit runs fork: recursion env" "yes" "$(grep -qx 'AW=1' "$CLAUDE_CALLS" 2>/dev/null && echo yes || echo no)"
+assert_eq "exit runs fork: session env" "yes" "$(grep -qx 'SID=S1' "$CLAUDE_CALLS" 2>/dev/null && echo yes || echo no)"
+assert_eq "exit runs fork: state recorded" "yes" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.json")"
+assert_eq "exit runs fork: fork file deleted" "no" "$(exists "$FORK_FILE")"
+assert_eq "exit runs fork: lock released" "no" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.lock")"
+assert_eq "exit runs fork: ok logged" "yes" "$(grep -q 'S1 ok FORK1' "$RUNLOG" 2>/dev/null && echo yes || echo no)"
+
+# idle user returned
+reset_run
+bash "$RUN" idle S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1 &
+bgpid=$!
+sleep 0.5
+echo '{"type":"user","message":{"role":"user","content":"back"}}' >> "$TRANSCRIPT"
+wait "$bgpid"
+assert_eq "idle user returned: no call" "0" "$(claude_count)"
+assert_eq "idle user returned: logged" "yes" "$(grep -q 'S1 user returned' "$RUNLOG" 2>/dev/null && echo yes || echo no)"
+
+# idle already current (exit run finished during the idle sleep)
+reset_run
+bash "$RUN" idle S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1 &
+bgpid=$!
+sleep 0.5
+aw_record_success S1 "$TRANSCRIPT"
+wait "$bgpid"
+assert_eq "idle already current: no call" "0" "$(claude_count)"
+
+# idle with no change runs after the sleep
+reset_run
+bash "$RUN" idle S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "idle quiet: one call" "1" "$(claude_count)"
+
+# failure not recorded
+reset_run
+STUB_RC=1 bash "$RUN" exit S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "failure: one call" "1" "$(claude_count)"
+assert_eq "failure: no state" "no" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.json")"
+assert_eq "failure: logged" "yes" "$(grep -q 'S1 failed rc=1' "$RUNLOG" 2>/dev/null && echo yes || echo no)"
+
+# held lock queues
+reset_run
+mkdir "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.lock"
+bash "$RUN" exit S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "held lock: no call" "0" "$(claude_count)"
+assert_eq "held lock: pending set" "yes" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.pending")"
+assert_eq "held lock: lock kept" "yes" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.lock")"
+
+# pending reruns
+reset_run
+STUB_TOUCH_PENDING=1 bash "$RUN" exit S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "pending: two calls" "2" "$(claude_count)"
+assert_eq "pending: flag cleared" "no" "$(exists "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.pending")"
+
+# stale lock
+reset_run
+mkdir "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.lock"
+touch -t "$(date -v-31M +%Y%m%d%H%M 2>/dev/null || date -d '31 minutes ago' +%Y%m%d%H%M)" "$OBSIDIAN_AUTO_WRAPUP_STATE/S1.lock"
+bash "$RUN" exit S1 "$TRANSCRIPT" "$APP_CWD" >/dev/null 2>&1
+assert_eq "stale lock: one call" "1" "$(claude_count)"
+assert_eq "stale lock: logged" "yes" "$(grep -q 'S1 stale lock removed' "$RUNLOG" 2>/dev/null && echo yes || echo no)"
+
+reset_run
+rm -rf "$OBSIDIAN_AUTO_WRAPUP_STATE"
+write_config
+
 # --- Totals ---
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
